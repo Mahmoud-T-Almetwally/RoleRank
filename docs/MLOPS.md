@@ -1,0 +1,56 @@
+# MLOps runbook
+
+Everything "ops" about this repo, in one page: how a model is trained, gated, promoted,
+served, and monitored.
+
+## 1. Lifecycle
+
+```
+make data (Phase 1) or fixtures ─► data/processed
+        │
+        ▼
+pipelines/training (make train)
+        │  baselines → dual-encoder → LTR
+        │  each run: reports/runs/<ts>.json  {metrics, params, data_fingerprint}
+        ▼
+promotion gate (promotion.py)
+        │  ndcg@10(candidate) ≥ champion + MIN_DELTA  → stage=staging
+        │  else → rejected, recorded in run manifest
+        ▼
+models/registry.json  (committed; git history = promotion history)
+        │
+        ▼
+apps/api serves the champion (loaded at boot; /api/health reports model version)
+```
+
+## 2. CI/CD (GitHub Actions)
+
+- **ci.yml (every push/PR):** ruff lint + pytest over `libs/`, `pipelines/`, `apps/api`;
+  vite build + vitest over `apps/web`; zero network, fixture mode only.
+- **nightly-ingestion.yml (Phase 5, schedule):** polls live sources on opt-in, upserts
+  Postgres, writes `reports/ingestion_runs/<date>.json`, opens an issue on failure
+  (never fails silently).
+- **retrain.yml (manual/scheduled):** `make train`, then the promotion gate; on a new
+  champion it commits `models/registry.json` + `reports/metrics.json` back to the branch
+  via `[bot] model promotion` commit.
+
+## 3. Monitoring hooks (what "monitoring" means at demo scale)
+
+| Signal | Where | How |
+|--------|-------|-----|
+| Feature drift (PSI) | `pipelines/training/drift.py` | skill-distribution PSI fixture-week vs live-week; alert > 0.2 |
+| Serving latency | API middleware → `reports/api_metrics.jsonl` | p50/p95 per endpoint; logged per request |
+| Data freshness | `reports/ingestion_runs/*.json` | newest `ingested_at` per source; staleness alert at 48h |
+| Model version | `GET /api/health` | registry version + data fingerprint served at runtime |
+
+## 4. Rollback
+
+The registry is append-only: promoting v(n+1) never deletes v(n). Serving loads
+`champion`; rollback = re-pointing `champion` to the previous entry (a one-line JSON
+edit + redeploy) and is a documented, tested path (`tests/test_promotion.py::test_rollback`).
+
+## 5. Honest-scale disclaimer
+
+This is a portfolio system on free tiers: SQLite in dev, Neon/Render Postgres in prod
+deployment, one API dyno, nightly (not streaming) ETL. The *discipline* (gates, provenance,
+drift checks, rollback) is the transferable part; the infrastructure is deliberately tiny.

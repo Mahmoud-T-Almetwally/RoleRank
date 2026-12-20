@@ -1,0 +1,36 @@
+{
+  "models": [
+    {
+      "name": "rule-based-fixture",
+      "version": 1,
+      "stage": "champion",
+      "metrics": {
+        "ndcg@10": 0.9395,
+        "recall@10": 0.2691,
+        "mrr": 0.9833,
+        "candidates": 30
+      },
+      "params": {
+        "seed": 42
+      },
+      "data_fingerprint": {
+        "dir": "data/fixtures",
+        "jobs": 200,
+        "candidates": 100,
+        "relevance_pairs": 3613,
+        "train_candidates": 70,
+        "eval_candidates": 30,
+        "label_source": "fixture-generator-overlap"
+      },
+      "registered_at": "2026-12-20T20:51:41+00:00",
+      "notes": "phase-2 baseline on fixture corpus (see docs/PLAN.md)",
+      "gate": {
+        "decision": "promote",
+        "reason": "no incumbent champion",
+        "promoted": true,
+        "delta": null
+      }
+    }
+  ],
+  "champion": "rule-based-fixture"
+}

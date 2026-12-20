@@ -1,0 +1,54 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+htmlcov/
+.coverage
+coverage.xml
+dist/
+build/
+
+# Node
+node_modules/
+apps/web/dist/
+*.vite-cache
+npm-debug.log*
+
+# --- Data: fixtures are committed; live pulls are not ---
+data/raw/
+data/processed/*
+!data/processed/.gitkeep
+!data/fixtures/
+
+# Large datasets fetched by make data
+*.csv
+*.parquet
+*.zip
+*.arrow
+
+# --- Models & runs: registry manifest is committed, binaries are not ---
+models/*
+!models/.gitkeep
+!models/registry.json
+mlruns/
+mlartifacts/
+runs/
+reports/*
+!reports/.gitkeep
+
+# --- Secrets & local state ---
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.db
+.DS_Store
+.idea/
+.vscode/

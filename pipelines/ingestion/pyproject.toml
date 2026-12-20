@@ -1,0 +1,16 @@
+[project]
+name = "rolerank-ingestion"
+version = "0.1.0"
+description = "RoleRank thin live ETL: Greenhouse/Lever/Remotive → normalize → dedup"
+requires-python = ">=3.11"
+dependencies = ["rolerank-core", "httpx2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-asyncio"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["ingestion", "ingestion.sources"]

@@ -1,0 +1,25 @@
+[project]
+name = "rolerank-api"
+version = "0.1.0"
+description = "RoleRank FastAPI service (fixture mode default)"
+requires-python = ">=3.11"
+dependencies = [
+    "rolerank-core",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "pydantic>=2.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pytest-asyncio", "httpx2"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["app", "app.routers", "app.services", "app.store"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
