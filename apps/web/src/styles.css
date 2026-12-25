@@ -103,3 +103,18 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 .muted { color: var(--muted); }
 footer { margin-top: 2rem; font-size: 0.8rem; text-align: center; }
+
+/* --- Phase 1: rich postings & candidate profiles --- */
+.job-row summary { cursor: pointer; list-style: revert; }
+.job-row summary .muted { font-weight: 400; }
+.job-detail { padding: 0.6rem 0 0.4rem 1.2rem; font-size: 0.9rem; }
+.job-detail ul { margin: 0.3rem 0 0.7rem; padding-left: 1.1rem; }
+.job-detail a { color: var(--accent, #6ea8fe); }
+.profile-card {
+  margin: 1rem 0; padding: 0.9rem 1rem; border: 1px solid #232b35;
+  border-radius: 10px; background: rgba(255, 255, 255, 0.02);
+  font-size: 0.92rem;
+}
+.profile-card p { margin: 0.45rem 0; }
+.profile-card details { margin: 0.35rem 0; }
+.profile-card summary { cursor: pointer; list-style: revert; }

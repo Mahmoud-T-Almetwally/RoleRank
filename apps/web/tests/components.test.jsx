@@ -16,6 +16,26 @@ describe("JobCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "why this job?" }));
     expect(onExplain).toHaveBeenCalledTimes(1);
   });
+
+  it("renders salary, employment type, and live-source badge when present", () => {
+    const live = {
+      ...JOB,
+      employment_type: "full-time",
+      salary: "$95k–$110k / year",
+      source: "remotive",
+    };
+    render(<JobCard rank={1} job={live} onExplain={vi.fn()} />);
+    expect(screen.getByText(/Acme · Remote · remote · full-time/)).toBeTruthy();
+    expect(screen.getByText(/\$95k–\$110k \/ year/)).toBeTruthy();
+    expect(screen.getByText(/via remotive/)).toBeTruthy();
+  });
+
+  it("hides salary line when not disclosed and omits fixture source badge", () => {
+    const plain = { ...JOB, employment_type: "", salary: "Salary not disclosed", source: "fixture" };
+    render(<JobCard rank={2} job={plain} onExplain={vi.fn()} />);
+    expect(screen.getByText(/Acme · Remote · remote$/)).toBeTruthy();
+    expect(screen.queryByText(/via fixture/)).toBeNull();
+  });
 });
 
 const EXPLAIN = {

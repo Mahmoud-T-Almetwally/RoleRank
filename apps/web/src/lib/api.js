@@ -21,6 +21,14 @@ export function fetchJobs(q = "", remote = false, limit = 20) {
   return req(`/api/jobs?${params}`);
 }
 
+export function fetchJobDetail(jobId) {
+  return req(`/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function fetchCandidate(candidateId) {
+  return req(`/api/candidates/${encodeURIComponent(candidateId)}`);
+}
+
 export function fetchRecommend(body) {
   return req("/api/recommend", { method: "POST", body: JSON.stringify(body) });
 }

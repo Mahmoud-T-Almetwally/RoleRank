@@ -1,6 +1,12 @@
 import React from "react";
 
 export default function JobCard({ rank, job, onExplain }) {
+  const money = job.salary && !job.salary.includes("not disclosed") ? job.salary : "";
+  const meta = [
+    job.employment_type,
+    money,
+    job.source && job.source !== "fixture" ? `via ${job.source}` : "",
+  ].filter(Boolean).join(" · ");
   return (
     <div className="job-card">
       <div className="rank">#{rank}</div>
@@ -11,6 +17,7 @@ export default function JobCard({ rank, job, onExplain }) {
         </div>
         <div className="muted">
           {job.company} · {job.location}{job.remote ? " · remote" : ""}
+          {meta ? ` · ${meta}` : ""}
         </div>
         <div className="skills">
           {(job.skills || []).slice(0, 8).map((s) => (
