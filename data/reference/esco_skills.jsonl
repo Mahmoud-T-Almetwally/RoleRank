@@ -1,0 +1,101 @@
+{"term": "ab-testing", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "accessibility", "matched": true, "quality": "contains", "esco_preferred_label": "develop strategies for accessibility", "esco_uri": "http://data.europa.eu/esco/skill/e8ef317f-c880-4c7a-929f-e08053f976bb"}
+{"term": "agile", "matched": true, "quality": "contains", "esco_preferred_label": "Agile development", "esco_uri": "http://data.europa.eu/esco/skill/dba46f87-0831-49cd-a1c7-340a653c0221"}
+{"term": "airflow", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "analytics", "matched": true, "quality": "contains", "esco_preferred_label": "use analytics for commercial purposes", "esco_uri": "http://data.europa.eu/esco/skill/683bc3e3-6ec1-4ad2-8d62-d0ac1fabbe76"}
+{"term": "angular", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "ansible", "matched": true, "quality": "exact", "esco_preferred_label": "Ansible", "esco_uri": "http://data.europa.eu/esco/skill/6f8a40d6-f9ce-43ec-a72f-d4213a53f3ed"}
+{"term": "api", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "api-testing", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "aws", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "azure", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "bash", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "c++", "matched": true, "quality": "exact", "esco_preferred_label": "C++", "esco_uri": "http://data.europa.eu/esco/skill/b633eb55-8f1f-4ae6-ab4c-2022ffe2cb7f"}
+{"term": "cd", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "ci", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "code-review", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "communication", "matched": true, "quality": "exact", "esco_preferred_label": "communication", "esco_uri": "http://data.europa.eu/esco/skill/15d76317-c71a-4fa2-aadc-2ecc34e627b7"}
+{"term": "computer-vision", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "crm", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "css", "matched": true, "quality": "exact", "esco_preferred_label": "CSS", "esco_uri": "http://data.europa.eu/esco/skill/e5d1f825-60ed-4bdd-872a-e748c387f777"}
+{"term": "cypress", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "databricks", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "dbt", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "django", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "docker", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "english", "matched": true, "quality": "exact", "esco_preferred_label": "English", "esco_uri": "http://data.europa.eu/esco/skill/6d3edede-8951-4621-a835-e04323300fa0"}
+{"term": "etl", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "excel", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "fastapi", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "figma", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "flask", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "forecasting", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "gcp", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "git", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "gitlab-ci", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "go", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "grafana", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "graphql", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "hadoop", "matched": true, "quality": "exact", "esco_preferred_label": "Hadoop", "esco_uri": "http://data.europa.eu/esco/skill/e46291c7-52b9-4174-bd59-178884861038"}
+{"term": "html", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "java", "matched": true, "quality": "contains", "esco_preferred_label": "Java (computer programming)", "esco_uri": "http://data.europa.eu/esco/skill/19a8293b-8e95-4de3-983f-77484079c389"}
+{"term": "javascript", "matched": true, "quality": "exact", "esco_preferred_label": "JavaScript", "esco_uri": "http://data.europa.eu/esco/skill/3cd569a2-4f88-4c1e-9995-8dce8c5e51a7"}
+{"term": "jenkins", "matched": true, "quality": "contains", "esco_preferred_label": "Jenkins (tools for software configuration management)", "esco_uri": "http://data.europa.eu/esco/skill/f47a1998-0beb-43be-9f46-380aa4d183da"}
+{"term": "jira", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "kafka", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "keras", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "kubernetes", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "linux", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "llm", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "load-testing", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "marketing", "matched": true, "quality": "contains", "esco_preferred_label": "adapt to change in marketing", "esco_uri": "http://data.europa.eu/esco/skill/2daa2d63-07ef-4c16-b0f3-697bbb6fc205"}
+{"term": "mentoring", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "microservices", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "ml", "matched": true, "quality": "contains", "esco_preferred_label": "ML (computer programming)", "esco_uri": "http://data.europa.eu/esco/skill/a4d336a6-9ffd-402a-91cc-f359716ba4e0"}
+{"term": "mlops", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "mongodb", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "mysql", "matched": true, "quality": "exact", "esco_preferred_label": "MySQL", "esco_uri": "http://data.europa.eu/esco/skill/4da171e5-779c-4983-a76f-91c16751e99f"}
+{"term": "next.js", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "nlp", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "node.js", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "numpy", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "observability", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "okrs", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "pandas", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "playwright", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "postgres", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "powerbi", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "problem-solving", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "project-management", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "prometheus", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "pytest", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "python", "matched": true, "quality": "contains", "esco_preferred_label": "Python (computer programming)", "esco_uri": "http://data.europa.eu/esco/skill/ccd0a1d9-afda-43d9-b901-96344886e14d"}
+{"term": "pytorch", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "r", "matched": true, "quality": "exact", "esco_preferred_label": "R", "esco_uri": "http://data.europa.eu/esco/skill/51586df8-1c46-4b47-8583-773cb63bf00b"}
+{"term": "react", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "redis", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "rest", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "roadmap", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "rust", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "sales", "matched": true, "quality": "contains", "esco_preferred_label": "sales argumentation", "esco_uri": "http://data.europa.eu/esco/skill/0c0488b3-fca5-4deb-865b-8dc605c3d909"}
+{"term": "selenium", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "seo", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "sklearn", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "snowflake", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "spark", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "spring", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "sql", "matched": true, "quality": "exact", "esco_preferred_label": "SQL", "esco_uri": "http://data.europa.eu/esco/skill/598de5b0-5b58-4ea7-8058-a4bc4d18c742"}
+{"term": "sre", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "stakeholders", "matched": true, "quality": "contains", "esco_preferred_label": "negotiate with stakeholders", "esco_uri": "http://data.europa.eu/esco/skill/87de6e49-ca1c-42a4-8751-5ff0b991966b"}
+{"term": "statistics", "matched": true, "quality": "exact", "esco_preferred_label": "statistics", "esco_uri": "http://data.europa.eu/esco/skill/7ee4c2ea-b349-4bd2-81a3-ec31475d4833"}
+{"term": "tableau", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "tailwind", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "tensorflow", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "terraform", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "test-automation", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "typescript", "matched": true, "quality": "exact", "esco_preferred_label": "TypeScript", "esco_uri": "http://data.europa.eu/esco/skill/867137fb-ff1b-4ca3-99f3-cb6969aa2c68"}
+{"term": "vite", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "vue", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "warehouse", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "webpack", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
+{"term": "xgboost", "matched": false, "quality": "", "esco_preferred_label": "", "esco_uri": ""}
