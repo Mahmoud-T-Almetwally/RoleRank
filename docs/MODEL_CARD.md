@@ -7,7 +7,8 @@
 
 - **Task:** job→candidate relevance ranking (currently: retrieval baselines; dual-encoder is Phase 3)
 - **Owner:** Mahmoud T. Almetwally
-- **Current champion:** `rule-based-fixture` v1 (hand-crafted coverage ranker — see `rolerank_core/rank.py`)
+- **Current champion:** `rule-based-fixture` v2 (hand-crafted coverage ranker — see `rolerank_core/rank.py`),
+  re-baselined on the Phase-1 corpus (v1 retired in place — see registry history)
 - **Registry:** `models/registry.json` (committed; `git log` on it = promotion history)
 - **Code license:** MIT. Model "weights" are the fixed feature weights in `rolerank_core/rank.py`.
 
@@ -22,32 +23,38 @@
 
 | Dataset | Rows | Role | License/terms |
 |---------|------|------|----------------|
-| Fixture corpus (seed 42) | 200 jobs / 100 candidates / 3,613 relevant pairs | default corpus | generated in-repo (MIT) |
-| Kaggle `arshkon/linkedin-job-postings` | ~33,000 postings | Phase 1 real corpus | per dataset page (CC-BY-SA 4.0) |
-| HF `AryanMahakur/job-resume-matching` | 1,167 jobs / 9,544 resumes | Phase 1 real labels | MIT |
+| Fixture corpus v2 (seed 42) | 200 jobs / 100 candidates / 4,353 relevant pairs | default corpus | generated in-repo (MIT) |
+| Live snapshot (`data/live/`) | 173 real listings | serving/demo corpus (not trained on) | per-source terms, `data/live/SNAPSHOT.md` |
+| ESCO skill taxonomy | 22 anchored labels of the 101-term lexicon | skill-tagging anchors | EU reuse with attribution |
 
 Split: candidate-level 70/30 (seed 42) — no candidate crosses train/eval.
+Fixture jobs are full postings (responsibilities/requirements/salary bands) and candidates
+are full resumes (summary, dated work history, projects, education); the relevance rule is
+unchanged (skill overlap ≥ 40% of a job's core skills), so labels stay independent of the
+features the hand-crafted ranker scores.
 
-## Metrics (held-out, fixture corpus, k=10, 30 eval candidates)
+## Metrics (held-out, fixture corpus v2, k=10, 30 eval candidates)
 
 | Model | nDCG@10 | Recall@10 | MRR |
 |-------|---------|-----------|-----|
-| random | 0.1387 | 0.0214 | 0.3497 |
-| popularity | 0.1981 | 0.0386 | 0.3010 |
-| bm25 | 0.8380 | 0.2371 | 0.9111 |
-| rule-based (champion) | 0.9395 | 0.2691 | 0.9833 |
+| random | 0.2293 | 0.0526 | 0.4597 |
+| popularity | 0.3437 | 0.0576 | 0.4278 |
+| bm25 | 0.7943 | 0.2209 | 0.8167 |
+| rule-based (champion v2) | 0.9657 | 0.2670 | 0.9833 |
 
 **Interpretation:** BM25 and the coverage ranker extract strong signal because fixture
 labels are skill-coverage-derived; Recall@10 is low for every model because each candidate
-averages ~36 relevant jobs and only 10 are returned — the dual-encoder (Phase 3) targets
-exactly that recall gap. Promotion gate: `ndcg@10(candidate) ≥ champion + 0.005`.
+averages ~44 relevant jobs and only 10 are returned — the dual-encoder (Phase 3) targets
+exactly that recall gap. Promotion gate: `ndcg@10(candidate) ≥ champion + 0.005`, or an
+explicit re-baseline when the corpus fingerprint changes.
 
 ## Fairness caveats
 
 - Fixture candidates' skills are drawn independently of names/gender — no demographic signal by construction.
-- Phase-1 real data will inherit LinkedIn-posting biases (salary disclosure gaps, industry skews).
-  No de-biasing in v1 — documented here, not hidden.
+- The live snapshot inherits its sources' biases (which companies use which ATS, which
+  listings disclose salary — 8 of 173 do). No de-biasing in v1 — documented here, not hidden.
 - Seniority bands use years-of-experience as a proxy; real seniority is not linear in years.
+- Salary is stored only when a listing states it; blanks stay blank (`docs/DECISIONS.md` #11).
 
 ## Monitoring
 

@@ -15,6 +15,7 @@ pipelines/training (make train)
         ▼
 promotion gate (promotion.py)
         │  ndcg@10(candidate) ≥ champion + MIN_DELTA  → stage=staging
+        │  corpus fingerprint changed → explicit re-baseline (new leaderboard generation)
         │  else → rejected, recorded in run manifest
         ▼
 models/registry.json  (committed; git history = promotion history)
@@ -25,8 +26,8 @@ apps/api serves the champion (loaded at boot; /api/health reports model version)
 
 ## 2. CI/CD (GitHub Actions)
 
-- **ci.yml (every push/PR):** ruff lint + pytest over `libs/`, `pipelines/`, `apps/api`;
-  vite build + vitest over `apps/web`; zero network, fixture mode only.
+- **ci.yml (every push/PR):** ruff lint + pytest over `libs/`, `pipelines/`, `apps/api`,
+  `scripts/tests`; vite build + vitest over `apps/web`; zero network, fixture mode only.
 - **nightly-ingestion.yml (Phase 5, schedule):** polls live sources on opt-in, upserts
   Postgres, writes `reports/ingestion_runs/<date>.json`, opens an issue on failure
   (never fails silently).

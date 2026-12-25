@@ -44,3 +44,33 @@ Format: context → decision → consequences. Numbers are permanent; append-onl
    Decision: product UI in English, global framing; Egyptian localization is a documented
    non-goal of v1. Consequence: no half-done Arabic localization; honesty in MODEL_CARD
    about market coverage.
+
+9. **Phase 1 re-scoped: realistic synthetic corpus + free-API live listings instead of Kaggle/HF downloads.**
+   Context: the original Phase 1 pulled the 33K-row Kaggle LinkedIn dataset + HF match labels.
+   That's a multi-GB download behind Kaggle auth, license friction (CC-BY-SA on scraped LinkedIn
+   data), and labels whose provenance is hard to audit — a heavy dependency before the ML core
+   even works. Decision: the data foundation is (a) a *rich* deterministic synthetic corpus
+   (full job postings and full resumes, seed 42) and (b) *real* listings from free remote APIs
+   (Greenhouse/Remotive/Arbeitnow/Jobicy), committed as a provenance-tracked snapshot under
+   `data/live/`. Kaggle/HF move to an optional later milestone. Consequence: zero-config stays
+   true, real data is in the repo from day one, and the corpus regenerates in seconds instead
+   of minutes; the trade-off (smaller real corpus, no precomputed match labels on real rows) is
+   documented here.
+
+10. **Lever client removed (public API retired).**
+    Context: during Phase 1 live verification every Lever endpoint returned 404 — Lever
+    retired its public postings API. Keeping a dead client would violate the "no half-wired
+    features" rule. Decision: drop the Lever client and normalizer; cover four live sources
+    (Greenhouse, Remotive, Arbeitnow, Jobicy) instead, and pin normalizers to *recorded* real
+    payload shapes in tests. Consequence: fewer live sources but all verified working; the
+    recorded-payload tests mean an upstream API shape change now fails tests loudly instead of
+    silently producing empty records.
+
+11. **Salary: only what the listing states.**
+    Context: salary fields from live sources are free-text, frequently empty ("Competitive"),
+    and in mixed currencies/periods. Filling gaps or "normalizing" away the emptiness would
+    fabricate data. Decision: parse honest ranges (`parse_salary` — handles $/€/£, k-suffixes,
+    monthly/hourly periods, "up to X") and store `null` when the listing doesn't disclose.
+    The UI renders "Salary not disclosed". Fixture salaries are labeled bands consistent with
+    role family × seniority × region multipliers. Consequence: 8 of 173 live rows carry salary
+    (the honest number), and the parser is unit-tested against recorded variants.
