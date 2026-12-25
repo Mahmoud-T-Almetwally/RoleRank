@@ -25,6 +25,18 @@ def _data_dir() -> Path:
     return d / "fixtures"
 
 
+def _live_snapshot() -> Path | None:
+    """Opt-in real-listings snapshot (data/live/live_jobs.jsonl, see
+    data/live/SNAPSHOT.md). Default off: `make api` stays fixture-only;
+    `make api-live` (ROLERANK_LIVE_SNAPSHOT=1) serves fixtures + real rows."""
+    import os
+    val = os.environ.get("ROLERANK_LIVE_SNAPSHOT", "")
+    if not val:
+        return None
+    path = ROOT / "data" / "live" / "live_jobs.jsonl" if val in {"1", "true", "auto"} else Path(val)
+    return path if path.is_absolute() else ROOT / path
+
+
 app = FastAPI(title="RoleRank API", version="0.1.0", description="Job recommendation demo API")
 app.add_middleware(
     CORSMiddleware,
@@ -44,7 +56,7 @@ async def latency_log(request: Request, call_next):
     return response
 
 
-store = FixtureStore(_data_dir())
+store = FixtureStore(_data_dir(), live_snapshot=_live_snapshot())
 app.include_router(router)
 
 

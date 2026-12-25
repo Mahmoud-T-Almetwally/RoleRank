@@ -1,4 +1,4 @@
-"""API routers: health, jobs browse, recommend, explain."""
+"""API routers: health, jobs browse, candidate profiles, recommend, explain."""
 
 from __future__ import annotations
 
@@ -16,6 +16,10 @@ def get_store() -> FixtureStore:  # pragma: no cover - wiring shortcut
     return store
 
 
+def _salary_label(job) -> str:
+    return job.salary.display() if job.salary else ""
+
+
 @router.get("/health")
 def health() -> dict:
     """Liveness + data counts + model version (what monitoring pings)."""
@@ -23,7 +27,7 @@ def health() -> dict:
     svc = RecommendationService()
     return {
         "status": "ok",
-        "env": "fixture-mode",
+        "env": "fixture-mode" if not s.live_jobs else "fixture+live",
         "counts": s.counts,
         "model_version": svc.model_version,
     }
@@ -31,12 +35,13 @@ def health() -> dict:
 
 @router.get("/jobs")
 def list_jobs(
-    q: str = Query("", description="Free-text filter over title/company/skills"),
+    q: str = Query("", description="Free-text filter over title/company/skills/description"),
     remote: bool | None = Query(None, description="true = remote only"),
+    source: str | None = Query(None, description="filter by source (fixture|greenhouse|remotive|arbeitnow|jobicy)"),
     limit: int = Query(50, ge=1, le=200),
 ) -> dict:
     s = get_store()
-    jobs = s.list_jobs(q=q, remote=remote, limit=limit)
+    jobs = s.list_jobs(q=q, remote=remote, source=source, limit=limit)
     return {
         "count": len(jobs),
         "jobs": [
@@ -44,14 +49,41 @@ def list_jobs(
                 "job_id": j.job_id, "title": j.title, "company": j.company,
                 "location": j.location, "skills": j.skills, "seniority": j.seniority,
                 "remote": j.remote, "source": j.source,
+                "employment_type": j.employment_type, "industry": j.industry,
+                "department": j.department, "salary": _salary_label(j),
+                "posted_at": j.posted_at.isoformat() if j.posted_at else None,
             }
             for j in jobs
         ],
     }
 
 
+@router.get("/jobs/{job_id}")
+def get_job(job_id: str) -> dict:
+    """Full posting: description, responsibilities, requirements, benefits."""
+    s = get_store()
+    j = s.get_job(job_id)
+    if j is None:
+        raise HTTPException(status_code=404, detail=f"job {job_id} not found")
+    return {
+        "job_id": j.job_id, "title": j.title, "company": j.company,
+        "location": j.location, "description": j.description,
+        "skills": j.skills, "seniority": j.seniority, "remote": j.remote,
+        "source": j.source, "origin_url": j.origin_url,
+        "employment_type": j.employment_type, "department": j.department,
+        "industry": j.industry, "company_size": j.company_size,
+        "salary": j.salary.model_dump() if j.salary else None,
+        "responsibilities": j.responsibilities, "requirements": j.requirements,
+        "nice_to_have": j.nice_to_have, "benefits": j.benefits,
+        "required_experience_years": j.required_experience_years,
+        "posted_at": j.posted_at.isoformat() if j.posted_at else None,
+        "application_deadline": j.application_deadline.isoformat() if j.application_deadline else None,
+    }
+
+
 @router.get("/candidates/{candidate_id}")
 def get_candidate(candidate_id: str) -> dict:
+    """Full resume: summary, work history, projects, education, languages."""
     s = get_store()
     c = s.get_candidate(candidate_id)
     if c is None:
@@ -60,6 +92,21 @@ def get_candidate(candidate_id: str) -> dict:
         "candidate_id": c.candidate_id, "name": c.name, "title": c.title,
         "skills": c.skills, "experience_years": c.experience_years,
         "desired_roles": c.desired_roles, "remote_only": c.remote_only,
+        "summary": c.summary, "location": c.location,
+        "preferred_locations": c.preferred_locations,
+        "languages": c.languages,
+        "employment_type_preference": c.employment_type_preference,
+        "work_history": [
+            {
+                "company": w.company, "title": w.title, "location": w.location,
+                "start": w.start, "end": w.end or "Present",
+                "duration": w.display_duration(),
+                "responsibilities": w.responsibilities, "skills_used": w.skills_used,
+            }
+            for w in c.work_history
+        ],
+        "projects": [p.model_dump() for p in c.projects],
+        "education": [e.model_dump() for e in c.education],
     }
 
 
@@ -101,6 +148,9 @@ def recommend(body: dict) -> dict:
                 "location": by_id[r.job_id].location,
                 "skills": by_id[r.job_id].skills,
                 "remote": by_id[r.job_id].remote,
+                "employment_type": by_id[r.job_id].employment_type,
+                "salary": _salary_label(by_id[r.job_id]),
+                "source": by_id[r.job_id].source,
             }
             for r in rec.ranked
         ],

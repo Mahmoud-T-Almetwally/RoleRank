@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pytest
 from app.main import app
 from fastapi.testclient import TestClient
@@ -83,5 +86,77 @@ def test_explain_accepts_inline_profile():
                     "experience_years": 3}, "job_id": top["job_id"]}).json()
     assert "total" in ex and "matched_skills" in ex
     assert set(ex["matched_skills"]) <= {"python", "sql", "docker"}
+
+
+# ---------- Phase 1: rich records, detail endpoints, live snapshot ----------
+
+def test_job_detail_endpoint():
+    r = client.get("/api/jobs/job-0000").json()
+    for key in ("description", "responsibilities", "requirements", "nice_to_have",
+                "benefits", "employment_type", "industry", "department",
+                "required_experience_years", "posted_at", "application_deadline"):
+        assert key in r
+    assert len(r["responsibilities"]) >= 3
+    assert r["requirements"][0].endswith("experience as a Frontend Engineer") or "experience" in r["requirements"][0]
+    assert client.get("/api/jobs/nope").status_code == 404
+
+
+def test_jobs_list_carries_rich_fields():
+    r = client.get("/api/jobs", params={"limit": 5}).json()
+    first = r["jobs"][0]
+    assert {"employment_type", "industry", "salary", "posted_at", "source"} <= set(first)
+
+
+def test_candidate_full_profile():
+    r = client.get("/api/candidates/cand-000").json()
+    for key in ("summary", "location", "work_history", "projects", "education",
+                "languages", "employment_type_preference"):
+        assert key in r
+    wh = r["work_history"]
+    assert len(wh) >= 1
+    assert {"company", "title", "location", "start", "end", "duration",
+            "responsibilities", "skills_used"} <= set(wh[0])
+    assert wh[0]["responsibilities"] and wh[0]["duration"]
+
+
+def test_recommend_includes_salary_and_type():
+    r = client.post("/api/recommend", json={"candidate_id": "cand-000", "top_k": 3}).json()
+    assert {"employment_type", "salary", "source"} <= set(r["ranked"][0])
+
+
+def test_fixture_store_live_snapshot_merge(tmp_path):
+    """The opt-in live snapshot (data/live/live_jobs.jsonl) merges into the
+    corpus through the same store — fixture rows stay untouched."""
+    from app.store.fixture_store import FixtureStore
+
+    live_row = {
+        "job_id": "rem-999999", "title": "Remote Python Developer", "company": "LiveCo",
+        "location": "Anywhere", "description": "python remote work", "skills": ["python"],
+        "seniority": "mid", "remote": True, "source": "remotive",
+        "origin_url": "https://remotive.example/999999",
+    }
+    live_path = tmp_path / "live_jobs.jsonl"
+    live_path.write_text(json.dumps(live_row) + "\n", encoding="utf-8")
+
+    store = FixtureStore(Path(__file__).resolve().parents[3] / "data" / "fixtures",
+                         live_snapshot=live_path)
+    assert store.counts["jobs"] == 200 and store.counts["live_jobs"] == 1
+    assert store.get_job("rem-999999") is not None
+    # search spans both corpora
+    hits = [j.job_id for j in store.list_jobs(q="LiveCo")]
+    assert hits == ["rem-999999"]
+    # source filter isolates live rows
+    rem = [j.job_id for j in store.list_jobs(source="remotive")]
+    assert rem == ["rem-999999"]
+    # missing snapshot file is fine (zero-config default)
+    plain = FixtureStore(Path(__file__).resolve().parents[3] / "data" / "fixtures",
+                         live_snapshot=tmp_path / "missing.jsonl")
+    assert plain.counts["live_jobs"] == 0
+
+
+def test_health_reports_live_count_default_zero():
+    h = client.get("/api/health").json()
+    assert h["counts"]["live_jobs"] == 0  # default mode: fixture only
+    assert h["env"] == "fixture-mode"
 
 
