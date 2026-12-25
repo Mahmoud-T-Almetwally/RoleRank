@@ -1,7 +1,9 @@
 """Ingestion pipeline orchestrator: poll sources, normalize, dedup, report.
 
 Fail-soft by design (docs/ARCHITECTURE.md): one unreachable source never aborts
-the run; every attempt lands in the run report.
+the run; every attempt lands in the run report. Each source is capped at
+`max_per_source` records — politeness to free APIs and a bound on corpus drift
+per run.
 """
 
 from __future__ import annotations
@@ -12,8 +14,19 @@ from pathlib import Path
 
 from rolerank_core.schemas import JobRecord
 
-from .normalize import dedup, normalize_greenhouse, normalize_lever, normalize_remotive
-from .sources.clients import fetch_greenhouse, fetch_lever, fetch_remotive
+from .normalize import (
+    dedup,
+    normalize_arbeitnow,
+    normalize_greenhouse,
+    normalize_jobicy,
+    normalize_remotive,
+)
+from .sources.clients import (
+    fetch_arbeitnow,
+    fetch_greenhouse,
+    fetch_jobicy,
+    fetch_remotive,
+)
 
 
 def _now_iso() -> str:
@@ -22,48 +35,70 @@ def _now_iso() -> str:
 
 def run_ingestion(
     greenhouse_boards: list[str] | None = None,
-    lever_sites: list[str] | None = None,
     remotive: bool = False,
+    arbeitnow: bool = False,
+    jobicy: bool = False,
+    max_per_source: int = 50,
     fetchers: dict | None = None,  # injectable for tests: {"greenhouse": fn, ...}
 ) -> dict:
     """One ingestion pass. Returns a run report dict (also JSON-written by the CLI)."""
     f = fetchers or {}
     gh_fetch = f.get("greenhouse", fetch_greenhouse)
-    lev_fetch = f.get("lever", fetch_lever)
     rem_fetch = f.get("remotive", fetch_remotive)
+    arb_fetch = f.get("arbeitnow", fetch_arbeitnow)
+    job_fetch = f.get("jobicy", fetch_jobicy)
 
     records: list[JobRecord] = []
     report = {"started_at": _now_iso(), "sources": []}
 
+    def _entry(name: str) -> dict:
+        e = {"source": name, "fetched": 0, "kept": 0, "error": None}
+        report["sources"].append(e)
+        return e
+
     for board in greenhouse_boards or []:
-        entry = {"source": f"greenhouse:{board}", "fetched": 0, "error": None}
+        e = _entry(f"greenhouse:{board}")
         try:
             raws = gh_fetch(board)
-            records.extend(normalize_greenhouse(raw, board) for raw in raws)
-            entry["fetched"] = len(raws)
-        except Exception as e:  # noqa: BLE001 — fail-soft per source
-            entry["error"] = f"{type(e).__name__}: {e}"
-        report["sources"].append(entry)
-
-    for site in lever_sites or []:
-        entry = {"source": f"lever:{site}", "fetched": 0, "error": None}
-        try:
-            raws = lev_fetch(site)
-            records.extend(normalize_lever(raw, site) for raw in raws)
-            entry["fetched"] = len(raws)
-        except Exception as e:  # noqa: BLE001
-            entry["error"] = f"{type(e).__name__}: {e}"
-        report["sources"].append(entry)
+            e["fetched"] = len(raws)
+            kept = raws[:max_per_source]
+            records.extend(normalize_greenhouse(raw, board) for raw in kept)
+            e["kept"] = len(kept)
+        except Exception as err:  # noqa: BLE001 — fail-soft per source
+            e["error"] = f"{type(err).__name__}: {err}"
 
     if remotive:
-        entry = {"source": "remotive", "fetched": 0, "error": None}
+        e = _entry("remotive")
         try:
-            raws = rem_fetch()
-            records.extend(normalize_remotive(raw) for raw in raws)
-            entry["fetched"] = len(raws)
-        except Exception as e:  # noqa: BLE001
-            entry["error"] = f"{type(e).__name__}: {e}"
-        report["sources"].append(entry)
+            raws = rem_fetch(max_per_source)
+            e["fetched"] = len(raws)
+            kept = raws[:max_per_source]
+            records.extend(normalize_remotive(raw) for raw in kept)
+            e["kept"] = len(kept)
+        except Exception as err:  # noqa: BLE001
+            e["error"] = f"{type(err).__name__}: {err}"
+
+    if arbeitnow:
+        e = _entry("arbeitnow")
+        try:
+            raws = arb_fetch()
+            e["fetched"] = len(raws)
+            kept = raws[:max_per_source]
+            records.extend(normalize_arbeitnow(raw) for raw in kept)
+            e["kept"] = len(kept)
+        except Exception as err:  # noqa: BLE001
+            e["error"] = f"{type(err).__name__}: {err}"
+
+    if jobicy:
+        e = _entry("jobicy")
+        try:
+            raws = job_fetch(max_per_source)
+            e["fetched"] = len(raws)
+            kept = raws[:max_per_source]
+            records.extend(normalize_jobicy(raw) for raw in kept)
+            e["kept"] = len(kept)
+        except Exception as err:  # noqa: BLE001
+            e["error"] = f"{type(err).__name__}: {err}"
 
     deduped, dupes = dedup(records)
     report.update({
