@@ -26,7 +26,7 @@ jobs:
       - name: Lint
         run: ruff check libs pipelines apps scripts
       - name: Unit tests
-        run: pytest libs/rolerank-core/tests pipelines/ingestion/tests pipelines/training/tests apps/api/tests -q
+        run: pytest libs/rolerank-core/tests pipelines/ingestion/tests pipelines/training/tests apps/api/tests scripts/tests -q
 
   web:
     runs-on: ubuntu-latest

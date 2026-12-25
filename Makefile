@@ -7,30 +7,32 @@ VENV_BIN := $(CURDIR)/apps/api/$(VENV)/bin
 VENV_PY  := $(VENV_BIN)/python
 VENV_PIP := $(VENV_BIN)/pip
 
-.PHONY: help setup test lint api web train report data drift ingest clean
+.PHONY: help setup test lint api api-live web train report data drift ingest clean
 
 help:
 	@echo "RoleRank make targets:"
-	@echo "  setup  — install all python packages + web deps"
-	@echo "  test   — run every test suite (core, api, ingestion, training, web)"
-	@echo "  lint   — ruff over libs/pipelines/apps/scripts"
-	@echo "  api    — run the FastAPI service (fixture mode, no keys)"
-	@echo "  web    — run the vite dev server (proxies /api to :8000)"
-	@echo "  train  — run experiment + promotion gate (writes reports/ + models/)"
-	@echo "  report — print reports/metrics.json summary"
-	@echo "  data   — regenerate deterministic fixtures (seed 42)"
-	@echo "  drift  — PSI drift check fixture vs live corpus"
-	@echo "  ingest — one live ingestion pass (opt-in env vars)"
-	@echo "  clean  — remove caches and build artifacts"
+	@echo "  setup    — install all python packages + web deps"
+	@echo "  test     — run every test suite (core, api, ingestion, training, generator, web)"
+	@echo "  lint     — ruff over libs/pipelines/apps/scripts"
+	@echo "  api      — run the FastAPI service (fixture mode, no keys)"
+	@echo "  api-live — run the API serving fixtures + the committed live snapshot (data/live/)"
+	@echo "  web      — run the vite dev server (proxies /api to :8000)"
+	@echo "  train    — run experiment + promotion gate (writes reports/ + models/)"
+	@echo "  report   — print reports/metrics.json summary"
+	@echo "  data     — regenerate deterministic fixtures (seed 42)"
+	@echo "  drift    — PSI drift check fixture vs live corpus"
+	@echo "  ingest   — one live ingestion pass (opt-in env vars; needs network)"
+	@echo "  clean    — remove caches and build artifacts"
 
 setup:
-	$(PYTHON) -m venv $(VENV)
+	$(PYTHON) -m venv apps/api/$(VENV)
+	$(VENV_PIP) install --upgrade pip
 	$(VENV_PIP) install -e libs/rolerank-core -e pipelines/ingestion -e pipelines/training -e apps/api
 	$(VENV_PIP) install ruff pytest pytest-asyncio httpx2
 	cd apps/web && npm install
 
 test:
-	$(VENV_PY) -m pytest libs/rolerank-core/tests pipelines/ingestion/tests pipelines/training/tests apps/api/tests -q
+	$(VENV_PY) -m pytest libs/rolerank-core/tests pipelines/ingestion/tests pipelines/training/tests apps/api/tests scripts/tests -q
 	cd apps/web && npx vitest run
 
 lint:
@@ -38,6 +40,9 @@ lint:
 
 api:
 	cd apps/api && $(VENV_BIN)/uvicorn app.main:app --reload
+
+api-live:
+	cd apps/api && ROLERANK_LIVE_SNAPSHOT=1 $(VENV_BIN)/uvicorn app.main:app --reload
 
 web:
 	cd apps/web && npx vite
