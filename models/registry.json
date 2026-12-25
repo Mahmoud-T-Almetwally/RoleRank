@@ -3,7 +3,7 @@
     {
       "name": "rule-based-fixture",
       "version": 1,
-      "stage": "champion",
+      "stage": "retired",
       "metrics": {
         "ndcg@10": 0.9395,
         "recall@10": 0.2691,
@@ -29,6 +29,38 @@
         "reason": "no incumbent champion",
         "promoted": true,
         "delta": null
+      }
+    },
+    {
+      "name": "rule-based-fixture",
+      "version": 2,
+      "stage": "champion",
+      "metrics": {
+        "ndcg@10": 0.9657,
+        "recall@10": 0.267,
+        "mrr": 0.9833,
+        "candidates": 30
+      },
+      "params": {
+        "seed": 42
+      },
+      "data_fingerprint": {
+        "dir": "data/fixtures",
+        "jobs": 200,
+        "candidates": 100,
+        "relevance_pairs": 4353,
+        "train_candidates": 70,
+        "eval_candidates": 30,
+        "label_source": "fixture-generator-overlap"
+      },
+      "registered_at": "2026-12-21T04:37:53+00:00",
+      "notes": "baseline on fixture corpus (see docs/PLAN.md); corpus: 200 jobs / 100 candidates",
+      "gate": {
+        "decision": "promote",
+        "reason": "re-baseline: incumbent was trained on a different corpus (200 jobs / 100 candidates); the leaderboard restarts on the new data generation",
+        "promoted": true,
+        "delta": null,
+        "re_baseline": true
       }
     }
   ],

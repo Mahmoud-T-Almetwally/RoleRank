@@ -24,12 +24,22 @@ class Registry:
             self.data = {"models": [], "champion": None}
 
     # -- read --
-    def get(self, name: str) -> dict | None:
-        return next((m for m in self.data["models"] if m["name"] == name), None)
+    def get(self, name: str, version: int | None = None) -> dict | None:
+        for m in self.data["models"]:
+            if m["name"] == name and (version is None or m["version"] == version):
+                return m
+        return None
 
     @property
     def champion(self) -> dict | None:
-        return self.get(self.data["champion"]) if self.data.get("champion") else None
+        name = self.data.get("champion")
+        if not name:
+            return None
+        # among same-name versions, the champion is the entry holding the stage
+        return next(
+            (m for m in self.data["models"] if m["name"] == name and m["stage"] == "champion"),
+            None,
+        )
 
     def versions(self) -> list[dict]:
         return list(self.data["models"])
@@ -54,17 +64,23 @@ class Registry:
         self.data["models"].append(entry)
         return entry
 
-    def promote(self, name: str, to_stage: str) -> dict:
-        m = self.get(name)
-        if m is None:
-            raise KeyError(f"unknown model {name}")
+    def promote(self, name: str, to_stage: str, version: int | None = None) -> dict:
+        """Promote one entry (by name, and version when several share a name).
+        Promoting to champion retires EVERY other champion entry — same-name
+        re-baselines (v1 → v2 on new data) must not leave two champions."""
         if to_stage not in STAGES:
             raise ValueError(f"stage must be one of {STAGES}")
+        matches = [m for m in self.data["models"] if m["name"] == name]
+        if version is not None:
+            matches = [m for m in matches if m["version"] == version]
+        if not matches:
+            raise KeyError(f"unknown model {name} v{version}")
+        m = matches[0]
         _old, m["stage"] = m["stage"], to_stage
         if to_stage == "champion":
-            previous = self.champion if self.data["champion"] != name else None
-            if previous and previous["name"] != name:
-                previous["stage"] = "retired"
+            for other in self.data["models"]:
+                if other is not m and other["stage"] == "champion":
+                    other["stage"] = "retired"
             self.data["champion"] = name
         return m
 

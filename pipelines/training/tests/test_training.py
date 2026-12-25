@@ -93,6 +93,37 @@ def test_gate_requires_min_delta():
     assert enough["promoted"] and enough["delta"] >= MIN_DELTA
 
 
+def test_gate_re_baseline_on_new_corpus():
+    """Phase 1: a new data fingerprint restarts the leaderboard — comparing
+    nDCG across corpora is meaningless, and the reason says so."""
+    old_fp = {"jobs": 200, "candidates": 100, "relevance_pairs": 3613,
+              "label_source": "fixture-generator-overlap"}
+    new_fp = {**old_fp, "relevance_pairs": 4353}
+    d = gate_decision({"ndcg@10": 0.80}, {"ndcg@10": 0.94},  # candidate looks 'worse'
+                      candidate_fingerprint=new_fp, champion_fingerprint=old_fp)
+    assert d["promoted"] and d.get("re_baseline") and "re-baseline" in d["reason"]
+    # same fingerprint → classic delta rule still applies
+    d2 = gate_decision({"ndcg@10": 0.80}, {"ndcg@10": 0.94},
+                       candidate_fingerprint=old_fp, champion_fingerprint=old_fp)
+    assert not d2["promoted"] and d2["decision"] == "reject"
+
+
+def test_promotion_flow_same_name_rebaseline(tmp_path: Path):
+    """Registering v2 of the same model family on new data: champion pointer
+    moves to v2, v1 retires, rollback can re-point to v1."""
+    reg = Registry(tmp_path / "registry.json")
+    fp1 = {"jobs": 200, "candidates": 100, "relevance_pairs": 3613, "label_source": "s"}
+    fp2 = {**fp1, "relevance_pairs": 4353}
+    promote_candidate(reg, "rule-based-fixture", 1, {"ndcg@10": 0.94}, {}, fp1, notes="gen1")
+    out2 = promote_candidate(reg, "rule-based-fixture", 2, {"ndcg@10": 0.90}, {}, fp2, notes="gen2")
+    assert out2["decision"]["promoted"] and out2["decision"]["re_baseline"]
+    assert reg.champion["version"] == 2 and reg.champion["metrics"]["ndcg@10"] == 0.90
+    assert reg.get("rule-based-fixture", version=1)["stage"] == "retired"
+    assert len(reg.versions()) == 2  # append-only
+    assert reg.rollback_champion() == "rule-based-fixture"
+    assert reg.champion["version"] == 1  # rolled back to v1
+
+
 def test_promotion_flow_and_rollback(tmp_path: Path):
     reg = Registry(tmp_path / "registry.json")
     fp = {"jobs": 200, "candidates": 100, "label_source": "fixture-generator-overlap"}
