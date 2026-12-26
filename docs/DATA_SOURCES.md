@@ -22,6 +22,12 @@
 - Live sources are **opt-in**: nothing in CI or the default boot path touches the network.
 - Rows pulled live carry `source` + `origin_url` + `posted_at`/`ingested_at` so any listing can
   be traced back and deleted on request (right-to-be-forgotten hygiene from day one).
+- **Nightly Postgres ingestion (Phase 5)**: with `ENABLE_LIVE_INGESTION=true` + the
+  `JOBIQ_DATABASE_URL` secret, the nightly workflow polls all four sources and upserts the
+  deduplicated records into a `jobs` table (`pipelines/ingestion/ingestion/postgres_sink.py`).
+  The `ON CONFLICT (job_id)` branch refreshes mutable posting fields but **keeps `first_seen`
+  from the first sighting** — the same provenance semantics the fixture store implements,
+  in SQL. Freshness is checked post-run: newest `first_seen` older than 48h fails the workflow.
 - **Salary is only stored when the listing states one** — a range field left blank upstream is
   `null` downstream, never invented (`docs/DECISIONS.md` #11).
 - Attribution strings for live sources are rendered in the web UI footer when live mode is on

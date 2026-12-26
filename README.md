@@ -1,20 +1,53 @@
+<div align="center">
+
 # RoleRank
 
-**A job search & recommendation platform built as an ML/MLOps portfolio piece** — the
-engineering discipline is the product: real baselines, offline metrics, a promotion gate that
-can reject models, provenance on every row, and deterministic zero-config mode so any
-reviewer can clone and run it in under a minute.
+**A job search & recommendation platform built as an ML/MLOps portfolio piece.**
 
+The engineering discipline is the product: real baselines, offline metrics, a promotion
+gate that can reject models, provenance on every row, and a deterministic zero-config
+mode so any reviewer can clone and run it in under a minute.
+
+[Quickstart](#quickstart-zero-config-no-keys-no-network) · [Screenshots](#screenshots) · [Results](#current-results-fixture-corpus-v2-seed-42-held-out-30-candidates-k10) · [The MLOps loop](#the-mlops-loop-why-this-repo-exists) · [Architecture](docs/ARCHITECTURE.md)
+
+</div>
+
+---
+
+## Screenshots
+
+The running app (dark theme, tabbed shell — Jobs and Candidates):
+
+| Search & full postings | Recommendations + explainer |
+|:---:|:---:|
+| ![Search with expandable full postings](docs/screenshots/search-expanded.png) | ![Ranked recommendations with the why-this-job explainer](docs/screenshots/explain.png) |
+| *Every hit expands into the complete posting: description, responsibilities, requirements, nice-to-haves, benefits, salary band, deadline.* | *Ranked cards with match meters; the explainer shows the retrieval score, the LTR score, and which features moved the final number.* |
+
+| Candidate Studio — browse | Candidate Studio — create from scratch |
+|:---:|:---:|
+| ![Candidate Studio resume view](docs/screenshots/studio-resume.png) | ![Create a candidate from scratch](docs/screenshots/studio-create.png) |
+| *Every demo candidate is a full resume — timeline of roles with responsibilities, projects, education, languages — previewed before ranking.* | *Build any profile through the full resume contract (skills, work history, projects, education) and rank it through the same pipeline.* |
+
+Fully responsive down to a phone:
+
+| Mobile — home |
+|:---:|
+| ![Mobile home](docs/screenshots/mobile-home.png) |
 
 ## Quickstart (zero config, no keys, no network)
 
 ```bash
 git clone https://github.com/Mahmoud-T-Almetwally/RoleRank && cd RoleRank
 make setup          # installs python packages + web deps
-make test           # 71 python tests + 10 web tests, all offline
+make test           # python + web tests, all offline
+make train          # (optional) trains + runs the promotion gate → two-stage champion
 make api            # http://127.0.0.1:8000/docs  (fixture mode)
-make web            # http://localhost:5173       (search UI + explainer)
+make web            # http://localhost:5173       (search UI + candidate studio + explainer)
 ```
+
+Without `make train`, the API serves the deterministic v0 rule-based ranker; with it, the
+two-stage champion (dual-encoder retrieval → LightGBM LTR re-rank) is served from pure-JSON
+artifacts — no ML dependencies in the API process.
 
 Want real listings in the mix? `make api-live` serves the committed snapshot of real
 jobs pulled from free remote APIs alongside the fixtures (see `data/live/SNAPSHOT.md`).
@@ -22,16 +55,19 @@ jobs pulled from free remote APIs alongside the fixtures (see `data/live/SNAPSHO
 ## What it does
 
 - **Search** the 200-job fixture corpus (or fixture + 173 real API listings in live mode)
-  by keyword/remote — every hit expands into the full posting: description,
-  responsibilities, requirements, salary band, employment type.
-- **Recommend**: rank jobs for a candidate profile. Demo candidates are full resumes —
-  personal summary, work history (company, title, location, dates, responsibilities per
-  stint), side projects, education, languages — previewed in the UI before ranking.
-- **Explain**: every recommendation ships a feature-level score breakdown — matched skills,
-  missing skills, and the four weighted features (skills 0.55 / title 0.25 / seniority 0.10 /
-  remote 0.10). No black-box scores.
-- **Train & gate**: `make train` evaluates four models against each other and lets the
-  promotion gate decide what gets deployed.
+  by keyword, source, remote — every hit expands into the full posting: description,
+  responsibilities, requirements, nice-to-haves, benefits, salary band, employment type.
+- **Recommend**: rank jobs for any candidate. The **Candidate Studio** browses all 100
+  demo candidates (full resumes), lets you **customize** any of them, or **create one
+  from scratch** — name, skills, work history with per-stint responsibilities, projects,
+  education, preferences — and ranks it through the exact same two-stage pipeline a stored
+  candidate gets (the full inline-profile contract).
+- **Explain**: every recommendation ships a feature-level breakdown — retrieval cosine,
+  LTR score, leave-one-out feature attributions (what moved the score), matched and
+  missing skills. No black-box scores.
+- **Train & gate**: `make train` evaluates seven models against each other and lets the
+  promotion gate decide what gets deployed; the registry records every promotion and
+  rejection.
 
 ## Current results (fixture corpus v2, seed 42, held-out 30 candidates, k=10)
 
@@ -75,6 +111,10 @@ champion ─► promotion gate
 - **Drift**: PSI on the skill distribution (`python -m training.cli drift`), alert > 0.2.
 - **Provenance**: every record carries `source`, `origin_url`, `ingested_at`; real live rows
   carry `posted_at` too; data policy and licenses in `docs/DATA_SOURCES.md`.
+- **Nightly ingestion (Phase 5)**: opt-in (`ENABLE_LIVE_INGESTION` + `JOBIQ_DATABASE_URL`),
+  the nightly workflow polls the four free APIs and upserts into Postgres with
+  `first_seen`-preserving ON CONFLICT semantics, then fails loudly when data goes stale
+  (>48h) — never silent.
 
 ## Data policy (honest by construction)
 
@@ -97,13 +137,15 @@ Feedback data is simulated and labeled as such.
 
 ```
 apps/api          FastAPI service (fixture store + live snapshot merge, /api/jobs(+detail),
-                 /api/candidates, /api/recommend, /api/explain)
-apps/web          React SPA: search with expandable postings, ranked cards, candidate
-                 profile preview, "why this job" explainer panel
+                 /api/candidates(+detail), /api/recommend, /api/explain — inline profiles
+                 accept the full resume contract)
+apps/web          React SPA: tabbed shell — Jobs (search, expandable postings, ranked cards,
+                 two-stage explainer) + Candidates (Candidate Studio: browse / customize /
+                 create-from-scratch)
 libs/rolerank-core   shared schemas + ranking math + IR metrics (nDCG/Recall/MRR) + PSI
                  + ESCO-anchored skill tagging
 pipelines/ingestion  Greenhouse/Remotive/Arbeitnow/Jobicy clients → normalize → dedup
-                 (fail-soft; normalizers pinned to recorded real payloads)
+                 (fail-soft; normalizers pinned to recorded real payloads) + Postgres sink
 pipelines/training   baselines (random/popularity/BM25/rule-based), promotion gate
                  (with corpus-fingerprint re-baseline), registry
 data/fixtures     deterministic rich corpus (committed) — the zero-config default
@@ -111,14 +153,17 @@ data/live         committed snapshot of real API listings + SNAPSHOT.md provenan
 data/reference    ESCO skill-anchor reference (regenerate: scripts/pull_esco.py)
 models/           registry.json (committed) — model promotion history
 docs/             PLAN (phased), ARCHITECTURE, MLOPS, DATA_SOURCES, DECISIONS, MODEL_CARD
+                  + screenshots/ (UI captures referenced in this README)
 ```
 
 ## Status
 
 Phase 0 (skeleton green) ✅ · Phase 1 (data foundations) ✅ · Phase 2 (baselines + metrics +
 gate) ✅ · Phase 3 (dual-encoder retrieval, beats BM25, stage=staging) ✅ · Phase 4 (LTR
-re-ranker + two-stage serving, new champion, p95 ~40 ms) ✅ · Phases 5–6 in
-`docs/PLAN.md`: nightly live ingestion into Postgres, polish & docs.
+re-ranker + two-stage serving, new champion, p95 ~40 ms) ✅ · Phase 5 (nightly Postgres
+ingestion with first_seen provenance + freshness alerts) ✅ · Phase 6 (UI overhaul with
+Candidate Studio + docs with screenshots) ✅ — the phased plan is complete; see
+`docs/PLAN.md` for the full paper trail.
 
 ## License
 

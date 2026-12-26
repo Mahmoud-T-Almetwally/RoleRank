@@ -12,6 +12,11 @@
 - **Retriever:** `dual-encoder-fixture` v1 at stage=staging (beats BM25 0.8115 vs 0.7943)
 - **Registry:** `models/registry.json` (committed; `git log` on it = promotion history)
 - **Code license:** MIT. Model "weights" are the fixed feature weights in `rolerank_core/rank.py`.
+- **Serving contract:** stored candidates (`/api/recommend {candidate_id}`) and inline profiles
+  (`/api/recommend {profile}` — the Candidate Studio's customize / create-from-scratch flows)
+  are ranked by the same feature pipeline; inline profiles accept the full resume contract
+  (work history, projects, education), so ad-hoc profiles are never scored by a feature subset.
+  `/api/explain` returns the same breakdown for both paths.
 
 ## Intended use & out-of-scope uses
 

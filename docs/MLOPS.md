@@ -28,9 +28,11 @@ apps/api serves the champion (pure-JSON artifacts, no ML deps; /api/health repor
 
 - **ci.yml (every push/PR):** ruff lint + pytest over `libs/`, `pipelines/`, `apps/api`,
   `scripts/tests`; vite build + vitest over `apps/web`; zero network, fixture mode only.
-- **nightly-ingestion.yml (Phase 5, schedule):** polls live sources on opt-in, upserts
-  Postgres, writes `reports/ingestion_runs/<date>.json`, opens an issue on failure
-  (never fails silently).
+- **nightly-ingestion.yml (Phase 5, schedule):** polls live sources on opt-in
+  (`ENABLE_LIVE_INGESTION` repo variable + `JOBIQ_DATABASE_URL` secret), upserts Postgres via
+  `ingestion/postgres_sink.py` (ON CONFLICT keeps `first_seen` provenance), runs the
+  freshness check (newest `first_seen` older than 48h fails the workflow), writes
+  `reports/ingestion_runs/<date>.json`, opens an issue on failure (never fails silently).
 - **retrain.yml (manual/scheduled):** `make train`, then the promotion gate; on a new
   champion it commits `models/registry.json` + `reports/metrics.json` back to the branch
   via `[bot] model promotion` commit.
@@ -41,7 +43,7 @@ apps/api serves the champion (pure-JSON artifacts, no ML deps; /api/health repor
 |--------|-------|-----|
 | Feature drift (PSI) | `pipelines/training/drift.py` | skill-distribution PSI fixture-week vs live-week; alert > 0.2 |
 | Serving latency | API middleware → `reports/api_metrics.jsonl` | p50/p95 per endpoint; logged per request |
-| Data freshness | `reports/ingestion_runs/*.json` | newest `ingested_at` per source; staleness alert at 48h |
+| Data freshness | Postgres `jobs.first_seen` + `reports/ingestion_runs/*.json` | nightly workflow checks newest `first_seen`; staleness alert at 48h |
 | Model version | `GET /api/health` | registry version + data fingerprint served at runtime |
 
 ## 4. Rollback
