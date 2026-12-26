@@ -1,6 +1,8 @@
 # ---
-# Nightly live ingestion (Phase 5). OFF unless LIVE_INGESTION=1 repo variable is set,
+# Nightly live ingestion (Phase 5). OFF unless ENABLE_LIVE_INGESTION=1 repo variable is set,
 # so a fresh clone never spends API quota or requires Postgres.
+# With the variable set: poll the free sources, upsert into Postgres with
+# first_seen provenance, write the run report, open an issue on failure.
 # ---
 name: nightly-ingestion
 
@@ -22,14 +24,34 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e libs/rolerank-core -e pipelines/ingestion
-      - name: Ingest live sources
+          pip install "psycopg[binary]"
+      - name: Ingest live sources → Postgres
         env:
           GREENHOUSE_BOARDS: ${{ vars.GREENHOUSE_BOARDS }}
           REMOTIVE_FETCH: "1"
           ARBEITNOW_FETCH: "1"
           JOBICY_FETCH: "1"
           JOBIQ_DATABASE_URL: ${{ secrets.JOBIQ_DATABASE_URL }}
-        run: python -m ingestion.cli run --write-report reports/ingestion_runs
+        run: python -m ingestion.cli run --pg-sink --write-report reports/ingestion_runs
+      - name: Freshness check (alert when stale > 48h)
+        if: always()
+        run: |
+          python - <<'EOF'
+          import os
+          url = os.environ.get("JOBIQ_DATABASE_URL", "")
+          if not url:
+              print("no database configured — skipping freshness check"); raise SystemExit(0)
+          from ingestion.postgres_sink import latest_first_seen, _now
+          latest = latest_first_seen(url)
+          if latest is None:
+              print("no rows yet"); raise SystemExit(0)
+          age = (_now() - latest).total_seconds() / 3600
+          print(f"newest first_seen: {latest.isoformat()} ({age:.1f}h old)")
+          if age > 48:
+              raise SystemExit(f"data stale: {age:.1f}h > 48h alert threshold (docs/MLOPS.md)")
+          EOF
+        env:
+          JOBIQ_DATABASE_URL: ${{ secrets.JOBIQ_DATABASE_URL }}
       - name: Upload run report artifact
         if: always()
         uses: actions/upload-artifact@v4

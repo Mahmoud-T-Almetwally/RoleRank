@@ -7,7 +7,7 @@ VENV_BIN := $(CURDIR)/apps/api/$(VENV)/bin
 VENV_PY  := $(VENV_BIN)/python
 VENV_PIP := $(VENV_BIN)/pip
 
-.PHONY: help setup test lint api api-live web train report data drift ingest clean
+.PHONY: help setup test lint api api-live web train report data drift ingest ingest-db clean
 
 help:
 	@echo "RoleRank make targets:"
@@ -22,6 +22,7 @@ help:
 	@echo "  data     — regenerate deterministic fixtures (seed 42)"
 	@echo "  drift    — PSI drift check fixture vs live corpus"
 	@echo "  ingest   — one live ingestion pass (opt-in env vars; needs network)"
+	@echo "  ingest-db — one live ingestion pass + Postgres upsert (JOBIQ_DATABASE_URL; Phase 5)"
 	@echo "  clean    — remove caches and build artifacts"
 
 setup:
@@ -61,6 +62,9 @@ drift:
 
 ingest:
 	$(VENV_PY) -m ingestion.cli run --write-report reports/ingestion_runs
+
+ingest-db:
+	$(VENV_PY) -m ingestion.cli run --pg-sink --write-report reports/ingestion_runs
 
 clean:
 	find . -name __pycache__ -type d -prune -exec rm -rf {} \; 2>/dev/null || true
