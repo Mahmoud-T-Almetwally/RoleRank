@@ -74,7 +74,7 @@ RoleRank/
 - [x] Phase 0 — skeleton, CI, zero-config tests
 - [x] Phase 1 — data foundations: rich realistic fixtures (full postings + full resumes), ESCO-anchored skill tagging, real listings from free remote APIs (committed live snapshot, 173 rows from Greenhouse/Remotive/Arbeitnow/Jobicy)
 - [x] Phase 2 — baselines & metrics + promotion gate (re-baselined on the Phase-1 corpus: `rule-based-fixture` v2)
-- [ ] Phase 3 — retrieval model
-- [ ] Phase 4 — ranking & serving
+- [x] Phase 3 — retrieval model: dual-encoder (skill-side fields, IDF-weighted, JL-init + masked full-corpus softmax; beats BM25 0.8115 vs 0.7943 nDCG@10 → registered stage=staging). JSON artifact served dependency-free (rolerank_core.inference).
+- [x] Phase 4 — ranking & serving: LightGBM LambdaRank re-ranker over 20 pair features built on the rich Phase-1 fields (previous-job titles, per-stint skills/responsibilities, projects, seniority, logistics). Two-stage pipeline is the new champion (0.9724 vs 0.9657, Δ+0.0067 ≥ MIN_DELTA); served via /recommend + /explain with per-feature attributions; p95 ≈ 40 ms (budget: 300 ms).
 - [ ] Phase 5 — live ingestion (nightly, into Postgres)
 - [ ] Phase 6 — polish & docs

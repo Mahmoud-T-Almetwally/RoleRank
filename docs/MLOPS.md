@@ -10,7 +10,7 @@ make data (Phase 1) or fixtures ─► data/processed
         │
         ▼
 pipelines/training (make train)
-        │  baselines → dual-encoder → LTR
+        │  baselines → dual-encoder → two-stage LTR (retrieval → re-rank)
         │  each run: reports/runs/<ts>.json  {metrics, params, data_fingerprint}
         ▼
 promotion gate (promotion.py)
@@ -21,7 +21,7 @@ promotion gate (promotion.py)
 models/registry.json  (committed; git history = promotion history)
         │
         ▼
-apps/api serves the champion (loaded at boot; /api/health reports model version)
+apps/api serves the champion (pure-JSON artifacts, no ML deps; /api/health reports model version)
 ```
 
 ## 2. CI/CD (GitHub Actions)

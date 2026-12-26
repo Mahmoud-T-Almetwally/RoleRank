@@ -74,3 +74,25 @@ Format: context → decision → consequences. Numbers are permanent; append-onl
     The UI renders "Salary not disclosed". Fixture salaries are labeled bands consistent with
     role family × seniority × region multipliers. Consequence: 8 of 173 live rows carry salary
     (the honest number), and the parser is unit-tested against recorded variants.
+
+12. **Phase 3/4 models: numpy dual-encoder + LightGBM LTR, served from pure-JSON artifacts.**
+    Context: the retrieval model must beat BM25 on nDCG@10 with a promotion gate (PLAN.md
+    Phase 3), and Phase 4 adds an LTR re-ranker served behind /recommend + /explain under
+    a 300 ms p95 budget — without breaking zero-config (no pretrained downloads, no API
+    keys) and without dragging numpy/lightgbm into the API process. Decision: (a) the
+    dual-encoder trains in numpy over an explicit skill-side vocabulary with IDF weighting
+    and a shared Johnson–Lindenstrauss init — epoch-0 cosine already ≈ IDF-weighted skill
+    overlap, a BM25-strength start, and masked full-corpus softmax refines it (early
+    stopping on a train-slice validation set); an ablation of *what* the towers encode
+    showed title/responsibility text in the towers only dilutes retrieval on this corpus,
+    so the towers are skill-side only and the rich fields power the LTR stage instead.
+    (b) The re-ranker is LightGBM LambdaRank over 20 pair features (previous-job titles,
+    per-stint responsibilities/skills, projects, seniority, logistics, retrieval score);
+    its training groups mix positives with negatives that are half hard (top-retrieval
+    non-relevant) and half uniform — all-positives groups (the first attempt) cannot learn
+    order and scored *below random*. (c) Both models export to plain-JSON artifacts walked
+    by rolerank_core.inference in pure Python; train/serve parity is asserted by tests,
+    and the API keeps a rule-based fallback when artifacts are absent. Consequence:
+    `make train` (≈1 min, CPU) reproduces every metric; serving needs no ML stack;
+    the gates recorded one real rejection (two-stage at depth 50) before the depth-150
+    config cleared MIN_DELTA — the paper trail is in models/registry.json.

@@ -5,10 +5,11 @@
 
 ## Model details
 
-- **Task:** job→candidate relevance ranking (currently: retrieval baselines; dual-encoder is Phase 3)
+- **Task:** job→candidate relevance ranking (two-stage: dual-encoder retrieval → LightGBM LTR re-rank)
 - **Owner:** Mahmoud T. Almetwally
-- **Current champion:** `rule-based-fixture` v2 (hand-crafted coverage ranker — see `rolerank_core/rank.py`),
-  re-baselined on the Phase-1 corpus (v1 retired in place — see registry history)
+- **Current champion:** `two-stage-fixture` v1 (dual-encoder retrieval → LightGBM LambdaRank
+  re-rank; promoted Δ+0.0067 nDCG@10 over `rule-based-fixture` v2, which is retired in place)
+- **Retriever:** `dual-encoder-fixture` v1 at stage=staging (beats BM25 0.8115 vs 0.7943)
 - **Registry:** `models/registry.json` (committed; `git log` on it = promotion history)
 - **Code license:** MIT. Model "weights" are the fixed feature weights in `rolerank_core/rank.py`.
 
@@ -40,13 +41,21 @@ features the hand-crafted ranker scores.
 | random | 0.2293 | 0.0526 | 0.4597 |
 | popularity | 0.3437 | 0.0576 | 0.4278 |
 | bm25 | 0.7943 | 0.2209 | 0.8167 |
-| rule-based (champion v2) | 0.9657 | 0.2670 | 0.9833 |
+| dual-encoder (staging) | 0.8115 | 0.2262 | 0.8200 |
+| rule-based (retired champion) | 0.9657 | 0.2670 | 0.9833 |
+| ltr full-scan | 0.9734 | 0.2753 | 1.0 |
+| two-stage (champion) | 0.9724 | 0.2716 | 1.0 |
 
-**Interpretation:** BM25 and the coverage ranker extract strong signal because fixture
-labels are skill-coverage-derived; Recall@10 is low for every model because each candidate
-averages ~44 relevant jobs and only 10 are returned — the dual-encoder (Phase 3) targets
-exactly that recall gap. Promotion gate: `ndcg@10(candidate) ≥ champion + 0.005`, or an
-explicit re-baseline when the corpus fingerprint changes.
+**Interpretation:** fixture labels are skill-coverage-derived, so skill-overlap models
+extract strong signal. The two-stage champion adds the rich Phase-1 fields — previous-job
+title match, per-stint responsibilities overlap, recent-skill use, project-stack overlap,
+seniority bands, employment-type/location fit — through a LightGBM LambdaRank re-ranker on
+20 pair features. The re-ranker's negatives are half hard (top-retrieval non-relevant) and
+half uniform; that mix measurably beats either extreme. Retrieval depth 150 = ~0.96 stage-1
+recall. Recall@10 stays low for every model because each candidate averages ~44 relevant
+jobs and only 10 are returned. Serving: pure-JSON artifacts, no ML deps in the API process;
+p95 ≈ 40 ms. Promotion gate: `ndcg@10(candidate) ≥ champion + 0.005`, or an explicit
+re-baseline when the corpus fingerprint changes.
 
 ## Fairness caveats
 
