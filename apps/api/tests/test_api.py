@@ -167,3 +167,72 @@ def test_health_reports_live_count_default_zero():
     assert h["env"] == "fixture-mode"
 
 
+# ---------- Phase 6 (UI overhaul): candidate browser + full inline profiles ----------
+
+def test_list_candidates_endpoint():
+    r = client.get("/api/candidates").json()
+    assert r["count"] == 100
+    first = r["candidates"][0]
+    assert {"candidate_id", "name", "title", "skills", "experience_years",
+            "location", "remote_only", "summary"} <= set(first)
+    # filter by skill
+    r2 = client.get("/api/candidates", params={"q": "python"}).json()
+    assert 0 < r2["count"] < 100
+    assert all("python" in " ".join(c["skills"]).lower() or
+               "python" in c["title"].lower() or
+               "python" in c["name"].lower() for c in r2["candidates"])
+
+
+def test_recommend_full_inline_profile():
+    """The Studio's create-from-scratch flow: an inline profile carrying the
+    FULL resume contract (work history, project, education) must rank through
+    the same pipeline as stored candidates — rich fields included."""
+    profile = {
+        "candidate_id": "studio-001",
+        "name": "Studio Test",
+        "title": "Platform Engineer",
+        "skills": ["python", "docker", "kubernetes"],
+        "experience_years": 5.5,
+        "summary": "Platform engineer who likes automation.",
+        "location": "Cairo, Egypt",
+        "remote_only": True,
+        "work_history": [
+            {"company": "Cloud Nine", "title": "Platform Engineer",
+             "location": "Cairo, Egypt", "start": "2021-06", "end": None,
+             "responsibilities": ["Automate infrastructure with python"],
+             "skills_used": ["python", "docker"]},
+        ],
+        "projects": [
+            {"name": "Homelab GitOps", "description": "self-hosted services",
+             "tech_stack": ["kubernetes", "docker"], "role": "solo build"},
+        ],
+        "education": [{"degree": "BSc", "field": "Computer Science",
+                       "institution": "AUC", "graduation_year": 2020}],
+    }
+    r = client.post("/api/recommend", json={"profile": profile, "top_k": 5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["candidate_id"] == "studio-001"
+    assert len(body["ranked"]) == 5
+
+
+def test_explain_full_inline_profile():
+    """Explain must accept the same full inline profile contract."""
+    profile = {
+        "candidate_id": "studio-002",
+        "title": "Data Engineer",
+        "skills": ["python", "sql", "airflow"],
+        "experience_years": 4,
+        "work_history": [
+            {"company": "Stream Co", "title": "Data Engineer", "start": "2022-01",
+             "end": None, "responsibilities": ["Build airflow DAGs"],
+             "skills_used": ["python", "sql", "airflow"]},
+        ],
+    }
+    rec = client.post("/api/recommend", json={"profile": profile, "top_k": 1}).json()
+    top = rec["ranked"][0]
+    ex = client.post("/api/explain", json={"profile": profile, "job_id": top["job_id"]}).json()
+    assert "total" in ex and "matched_skills" in ex
+    assert set(ex["matched_skills"]) <= {"python", "sql", "airflow"}
+
+

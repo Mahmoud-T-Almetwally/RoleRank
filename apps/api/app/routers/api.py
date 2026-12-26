@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Query
-from rolerank_core.schemas import CandidateProfile
+from rolerank_core.schemas import CandidateProfile, Education, Project, WorkExperience
 
 from ..services.recommendation import RecommendationService
 from ..store.fixture_store import FixtureStore
@@ -31,6 +31,31 @@ def get_service():  # pragma: no cover - wiring shortcut
 
 def _salary_label(job) -> str:
     return job.salary.display() if job.salary else ""
+
+
+def _inline_candidate(p: dict) -> CandidateProfile:
+    """Build a full CandidateProfile from an inline JSON profile (the Studio's
+    create-from-scratch / customize flow). Accepts the complete resume contract
+    — work history, projects, education — so rich fields feed the same LTR
+    feature pipeline stored candidates use. Tolerant of partial input: the
+    v0 quick-form (skills + title + years) still works unchanged."""
+    return CandidateProfile(
+        candidate_id=p.get("candidate_id", "adhoc-000"),
+        name=p.get("name", ""),
+        title=p.get("title", ""),
+        skills=list(p.get("skills", []) or []),
+        experience_years=float(p.get("experience_years", 0) or 0),
+        desired_roles=list(p.get("desired_roles", []) or []),
+        remote_only=bool(p.get("remote_only", False)),
+        summary=p.get("summary", ""),
+        location=p.get("location", ""),
+        preferred_locations=list(p.get("preferred_locations", []) or []),
+        languages=list(p.get("languages", []) or []),
+        employment_type_preference=p.get("employment_type_preference", ""),
+        work_history=[WorkExperience(**w) for w in p.get("work_history", []) or []],
+        projects=[Project(**pr) for pr in p.get("projects", []) or []],
+        education=[Education(**e) for e in p.get("education", []) or []],
+    )
 
 
 @router.get("/health")
@@ -94,6 +119,39 @@ def get_job(job_id: str) -> dict:
     }
 
 
+def _candidate_summary(c) -> dict:
+    """Light row for the candidates browser (the Studio list): enough to
+    pick a candidate without shipping 100 full resumes over the wire."""
+    return {
+        "candidate_id": c.candidate_id,
+        "name": c.name,
+        "title": c.title,
+        "skills": c.skills,
+        "experience_years": c.experience_years,
+        "location": c.location,
+        "remote_only": c.remote_only,
+        "desired_roles": c.desired_roles,
+        "summary": c.summary,
+    }
+
+
+@router.get("/candidates")
+def list_candidates(q: str = Query("", description="Filter by name/title/skill"),
+                     limit: int = Query(100, ge=1, le=200)) -> dict:
+    """Candidate browser: id, name, title, top skills, seniority — powers
+    the SPA's candidate picker (search + customize + create flow)."""
+    s = get_store()
+    qn = q.strip().lower()
+    out = []
+    for c in s.candidates:
+        if qn and qn not in f"{c.name} {c.title} {' '.join(c.skills)}".lower():
+            continue
+        out.append(_candidate_summary(c))
+        if len(out) >= limit:
+            break
+    return {"count": len(out), "candidates": out}
+
+
 @router.get("/candidates/{candidate_id}")
 def get_candidate(candidate_id: str) -> dict:
     """Full resume: summary, work history, projects, education, languages."""
@@ -128,20 +186,18 @@ def recommend(body: dict) -> dict:
     """Rank jobs for a candidate. Body:
     {"candidate_id": "cand-000", "top_k": 10}
     or an inline profile: {"profile": {"skills": [...], "title": "...", "experience_years": 3}, "top_k": 10}
+
+    Inline profiles accept the FULL resume contract (work_history, projects,
+    education, languages, preferences) — the same fields stored candidates
+    carry — so a candidate built from scratch in the Studio ranks through
+    the identical feature pipeline (no train/serve skew).
     """
     s = get_store()
     top_k = int(body.get("top_k", 10))
     top_k = max(1, min(top_k, 50))
     if "profile" in body:
         p = body["profile"]
-        candidate = CandidateProfile(
-            candidate_id=p.get("candidate_id", "adhoc-000"),
-            title=p.get("title", ""),
-            skills=p.get("skills", []),
-            experience_years=float(p.get("experience_years", 0)),
-            desired_roles=p.get("desired_roles", []),
-            remote_only=bool(p.get("remote_only", False)),
-        )
+        candidate = _inline_candidate(p)
     else:
         cid = body.get("candidate_id")
         candidate = s.get_candidate(cid) if cid else None
@@ -184,15 +240,7 @@ def explain(body: dict) -> dict:
     cand_id, job_id = body.get("candidate_id"), body.get("job_id")
     job = s.get_job(job_id) if job_id else None
     if "profile" in body:
-        p = body["profile"]
-        candidate = CandidateProfile(
-            candidate_id=p.get("candidate_id", "adhoc-000"),
-            title=p.get("title", ""),
-            skills=p.get("skills", []),
-            experience_years=float(p.get("experience_years", 0)),
-            desired_roles=p.get("desired_roles", []),
-            remote_only=bool(p.get("remote_only", False)),
-        )
+        candidate = _inline_candidate(body["profile"])
     else:
         candidate = s.get_candidate(cand_id) if cand_id else None
     if job is None:
