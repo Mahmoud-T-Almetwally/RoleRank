@@ -15,8 +15,12 @@ def main() -> None:
     t.add_argument("--data-dir", default="data/fixtures", type=Path)
     t.add_argument("--reports-dir", default="reports", type=Path)
     t.add_argument("--registry", default="models/registry.json", type=Path)
+    t.add_argument("--models-dir", default="models", type=Path,
+                   help="where exported JSON serving artifacts are written")
     t.add_argument("--gate", action="store_true", help="apply promotion gate (register best model)")
     t.add_argument("--seed", type=int, default=42)
+    t.add_argument("--fast", action="store_true",
+                   help="baselines only (skip Phase-3/4 ML training) — CI smoke path")
 
     d = sub.add_parser("drift", help="PSI drift check fixture vs live jobs")
     d.add_argument("--baseline", default="data/fixtures/jobs.jsonl", type=Path)
@@ -32,33 +36,70 @@ def main() -> None:
         from .promotion import promote_candidate
         from .registry import Registry
 
-        run = run_experiment(args.data_dir, args.reports_dir / "runs", seed=args.seed)
+        run = run_experiment(args.data_dir, args.reports_dir / "runs", seed=args.seed,
+                             models_dir=args.models_dir, train_ml=not args.fast)
         print(json.dumps(run["results"], indent=2))
         # reports/metrics.json: what `make report` and the README table read —
         # metrics from code, not prose (docs/DECISIONS.md #5)
         args.reports_dir.mkdir(parents=True, exist_ok=True)
         (args.reports_dir / "metrics.json").write_text(
             json.dumps({"run_id": run["run_id"], "seed": args.seed,
-                        "data": run["data"], "results": run["results"]}, indent=2),
+                        "data": run["data"], "results": run["results"],
+                        "training_info": run.get("training_info", {}),
+                        "artifacts": run.get("artifacts", {})}, indent=2),
             encoding="utf-8")
         if args.gate:
-            best_name = max(run["results"], key=lambda m: run["results"][m]["ndcg@10"])
             reg = Registry(args.registry)
-            model_name = f"{best_name}-fixture"
-            # append-only: same-name re-registration bumps the version
-            version = 1 + max(
-                (m["version"] for m in reg.versions() if m["name"] == model_name), default=0)
             fingerprint = run["data"]
-            out = promote_candidate(
-                reg, name=model_name, version=version,
-                metrics=run["results"][best_name], params={"seed": args.seed},
-                data_fingerprint=fingerprint,
-                notes=f"baseline on fixture corpus (see docs/PLAN.md); "
-                      f"corpus: {fingerprint['jobs']} jobs / {fingerprint['candidates']} candidates",
-            )
-            reg.save()
-            print(json.dumps({"gated_model": f"{model_name} v{version}", **out["decision"],
-                              "registry": str(args.registry)}, indent=2))
+
+            # Phase 3 gate: the dual-encoder must beat BM25 (its direct
+            # predecessor as a retriever) to register at stage=staging —
+            # docs/PLAN.md exit criterion. Judged on the SAME run's split.
+            if "dual-encoder" in run["results"]:
+                de_m = run["results"]["dual-encoder"]
+                bm25_m = run["results"]["bm25"]
+                passed = de_m["ndcg@10"] > bm25_m["ndcg@10"]
+                version = 1 + max(
+                    (m["version"] for m in reg.versions() if m["name"] == "dual-encoder-fixture"),
+                    default=0)
+                entry = reg.register(
+                    "dual-encoder-fixture", version, de_m,
+                    params={"seed": args.seed, **run.get("training_info", {}).get("dual-encoder", {})},
+                    data_fingerprint=fingerprint,
+                    stage="staging" if passed else "retired",
+                    notes=(f"Phase-3 retriever vs BM25 on the same split: "
+                           f"{de_m['ndcg@10']:.4f} vs {bm25_m['ndcg@10']:.4f} → "
+                           f"{'PASS (staging)' if passed else 'FAIL (retired)'}"),
+                )
+                entry["gate"] = {
+                    "decision": "promote-to-staging" if passed else "reject",
+                    "metric": "ndcg@10", "baseline": "bm25",
+                    "baseline_value": bm25_m["ndcg@10"], "delta": round(de_m["ndcg@10"] - bm25_m["ndcg@10"], 4),
+                    "promoted": passed,
+                }
+                print(json.dumps({"phase3_gate": entry["gate"]}, indent=2))
+
+            # Phase 4 gate: the two-stage pipeline (retrieval → LTR) vs the
+            # overall champion on nDCG@10, MIN_DELTA rule — the classic gate.
+            if "two-stage" in run["results"]:
+                best_name = "two-stage"
+                version = 1 + max(
+                    (m["version"] for m in reg.versions() if m["name"] == "two-stage-fixture"),
+                    default=0)
+                out = promote_candidate(
+                    reg, name=f"{best_name}-fixture", version=version,
+                    metrics=run["results"][best_name],
+                    params={"seed": args.seed,
+                            **{k: v for k, v in run.get("training_info", {}).get("ltr", {}).items()
+                               if isinstance(v, (int, float, str))},
+                            "retrieval": "dual-encoder", "ranker": "lightgbm-lambdarank"},
+                    data_fingerprint=fingerprint,
+                    notes=f"Phase-4 two-stage (dual-encoder top-50 → LightGBM LTR); "
+                          f"corpus: {fingerprint['jobs']} jobs / {fingerprint['candidates']} candidates",
+                )
+                reg.save()
+                print(json.dumps({"phase4_gate": {f"two-stage-fixture v{version}": out["decision"]}},
+                                 indent=2))
     elif args.cmd == "drift":
         from rolerank_core.schemas import JobRecord
 

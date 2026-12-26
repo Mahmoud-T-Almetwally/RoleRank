@@ -67,7 +67,9 @@ def test_run_experiment_writes_manifest(tmp_path: Path):
     saved = tmp_path / f"run-{run['run_id']}.json"
     assert saved.exists()
     body = json.loads(saved.read_text())
-    assert set(body["results"]) == {"random", "popularity", "bm25", "rule-based"}
+    # Phase 2 set + Phase 3/4 ML models (run_experiment now trains them by default)
+    assert {"random", "popularity", "bm25", "rule-based",
+            "dual-encoder", "ltr", "two-stage"} <= set(body["results"])
     assert body["data"]["jobs"] == 200
     for m in body["results"].values():
         assert 0 <= m["ndcg@10"] <= 1 and 0 <= m["recall@10"] <= 1
