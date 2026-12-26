@@ -52,3 +52,6 @@ reports/*
 .DS_Store
 .idea/
 .vscode/
+# Model artifacts are reproducible via `make train` — only the registry is committed
+models/dual_encoder.json
+models/ltr_trees.json

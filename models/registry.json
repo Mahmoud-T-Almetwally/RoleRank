@@ -34,7 +34,7 @@
     {
       "name": "rule-based-fixture",
       "version": 2,
-      "stage": "champion",
+      "stage": "retired",
       "metrics": {
         "ndcg@10": 0.9657,
         "recall@10": 0.267,
@@ -62,7 +62,80 @@
         "delta": null,
         "re_baseline": true
       }
+    },
+    {
+      "name": "dual-encoder-fixture",
+      "version": 1,
+      "stage": "staging",
+      "metrics": {
+        "ndcg@10": 0.8115,
+        "recall@10": 0.2262,
+        "mrr": 0.82,
+        "candidates": 30
+      },
+      "params": {
+        "seed": 42,
+        "epochs": 20,
+        "best_epoch": 1,
+        "val_ndcg@10": 0.5855,
+        "final_loss": 6.286918240775106,
+        "vocab": 36
+      },
+      "data_fingerprint": {
+        "dir": "data/fixtures",
+        "jobs": 200,
+        "candidates": 100,
+        "relevance_pairs": 4353,
+        "train_candidates": 70,
+        "eval_candidates": 30,
+        "label_source": "fixture-generator-overlap"
+      },
+      "registered_at": "2026-12-25T20:49:13+00:00",
+      "notes": "Phase-3 retriever vs BM25 on the same split: 0.8115 vs 0.7943 \u2192 PASS (staging)",
+      "gate": {
+        "decision": "promote-to-staging",
+        "metric": "ndcg@10",
+        "baseline": "bm25",
+        "baseline_value": 0.7943,
+        "delta": 0.0172,
+        "promoted": true
+      }
+    },
+    {
+      "name": "two-stage-fixture",
+      "version": 1,
+      "stage": "champion",
+      "metrics": {
+        "ndcg@10": 0.9724,
+        "recall@10": 0.2716,
+        "mrr": 1.0,
+        "candidates": 30
+      },
+      "params": {
+        "seed": 42,
+        "n_features": 20,
+        "num_trees": 200,
+        "retrieval": "dual-encoder",
+        "ranker": "lightgbm-lambdarank"
+      },
+      "data_fingerprint": {
+        "dir": "data/fixtures",
+        "jobs": 200,
+        "candidates": 100,
+        "relevance_pairs": 4353,
+        "train_candidates": 70,
+        "eval_candidates": 30,
+        "label_source": "fixture-generator-overlap"
+      },
+      "registered_at": "2026-12-25T20:49:13+00:00",
+      "notes": "Phase-4 two-stage (dual-encoder top-50 \u2192 LightGBM LTR); corpus: 200 jobs / 100 candidates",
+      "gate": {
+        "decision": "promote",
+        "reason": "ndcg@10 0.9657 \u2192 0.9724 (\u0394+0.0067 \u2265 0.005)",
+        "promoted": true,
+        "delta": 0.0067
+      }
     }
   ],
-  "champion": "rule-based-fixture"
+  "champion": "two-stage-fixture"
 }
