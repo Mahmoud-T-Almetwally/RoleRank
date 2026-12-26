@@ -3,7 +3,11 @@ name = "rolerank-training"
 version = "0.1.0"
 description = "RoleRank training pipeline: baselines, experiment runner, promotion gate, registry"
 requires-python = ">=3.11"
-dependencies = ["rolerank-core"]
+dependencies = [
+    "rolerank-core",
+    "numpy<2.5",
+    "lightgbm<=4.7.0",
+    ]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
