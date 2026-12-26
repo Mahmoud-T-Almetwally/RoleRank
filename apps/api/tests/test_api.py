@@ -19,7 +19,9 @@ def test_root_and_health():
     h = client.get("/api/health").json()
     assert h["status"] == "ok"
     assert h["counts"]["jobs"] == 200 and h["counts"]["candidates"] == 100
-    assert h["model_version"].startswith("fixture-baseline")
+    # model_version reflects what is actually served: two-stage when trained
+    # artifacts exist (make train), fixture-baseline fallback otherwise
+    assert h["model_version"].startswith(("two-stage", "fixture-baseline"))
 
 
 def test_list_jobs_filter_and_shape():
@@ -40,7 +42,7 @@ def test_recommend_by_id_and_inline_profile():
     r = client.post("/api/recommend", json={"candidate_id": "cand-000", "top_k": 5})
     assert r.status_code == 200
     body = r.json()
-    assert body["model_version"].startswith("fixture-baseline")
+    assert body["model_version"].startswith(("two-stage", "fixture-baseline"))
     assert len(body["ranked"]) == 5
     scores = [j["score"] for j in body["ranked"]]
     assert scores == sorted(scores, reverse=True)  # descending order
@@ -65,9 +67,14 @@ def test_explain_breakdown_math():
         assert key in ex
     assert 0 <= ex["skill_overlap_ratio"] <= 1
     assert ex["matched_skills"] or ex["missing_skills"]
-    assert ex["total"] == pytest.approx(
-        0.55 * ex["skill_overlap_ratio"] + 0.25 * ex["title_match"]
-        + 0.10 * ex["seniority_fit"] + 0.10 * ex["remote_fit"], abs=1e-2)
+    if ex.get("pipeline") == "two-stage":
+        # LTR score is the model output; attribution sum ≈ total (leave-one-out)
+        assert "retrieval_score" in ex and "attributions" in ex
+        assert ex["total"] == pytest.approx(ex["ltr_score"], abs=1e-6)
+    else:
+        assert ex["total"] == pytest.approx(
+            0.55 * ex["skill_overlap_ratio"] + 0.25 * ex["title_match"]
+            + 0.10 * ex["seniority_fit"] + 0.10 * ex["remote_fit"], abs=1e-2)
 
 
 def test_explain_404s():

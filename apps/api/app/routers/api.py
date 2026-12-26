@@ -16,6 +16,19 @@ def get_store() -> FixtureStore:  # pragma: no cover - wiring shortcut
     return store
 
 
+_svc = None
+
+
+def get_service():  # pragma: no cover - wiring shortcut
+    """Cached RecommendationService: artifacts load once, job embeddings
+    cache across requests — the p95<300ms requirement (PLAN.md Phase 4)
+    is unreachable if every request re-loads JSON and re-embeds the corpus."""
+    global _svc
+    if _svc is None:
+        _svc = RecommendationService()
+    return _svc
+
+
 def _salary_label(job) -> str:
     return job.salary.display() if job.salary else ""
 
@@ -24,7 +37,7 @@ def _salary_label(job) -> str:
 def health() -> dict:
     """Liveness + data counts + model version (what monitoring pings)."""
     s = get_store()
-    svc = RecommendationService()
+    svc = get_service()
     return {
         "status": "ok",
         "env": "fixture-mode" if not s.live_jobs else "fixture+live",
@@ -134,7 +147,7 @@ def recommend(body: dict) -> dict:
         candidate = s.get_candidate(cid) if cid else None
         if candidate is None:
             raise HTTPException(status_code=404, detail=f"candidate {cid} not found")
-    svc = RecommendationService()
+    svc = get_service()
     rec = svc.recommend(candidate, s.jobs, top_k=top_k)
     by_id = {j.job_id: j for j in s.jobs}
     return {
@@ -161,8 +174,11 @@ def recommend(body: dict) -> dict:
 def explain(body: dict) -> dict:
     """Feature-level score breakdown for one (candidate, job) pair.
 
-    Accepts a stored candidate_id OR an inline profile (same contract as
-    /api/recommend) — inline recommendations must be explainable too.
+    Two-stage mode (Phase 4): retrieval cosine + all LTR pair-feature values
+    + leave-one-out feature attributions (which features moved the score).
+    Fallback mode: the v0 four-feature weighted breakdown (same contract as
+    always). Accepts a stored candidate_id OR an inline profile (same
+    contract as /api/recommend) — inline recommendations must be explainable too.
     """
     s = get_store()
     cand_id, job_id = body.get("candidate_id"), body.get("job_id")
@@ -183,9 +199,16 @@ def explain(body: dict) -> dict:
         raise HTTPException(status_code=404, detail=f"job {job_id} not found")
     if candidate is None:
         raise HTTPException(status_code=404, detail=f"candidate {cand_id} not found")
-    b = RecommendationService().explain(job, candidate)
-    d = b.model_dump()
+    svc = get_service()
+    b = svc.explain(job, candidate)
+    if isinstance(b, dict):  # two-stage: rich feature breakdown
+        d = dict(b)
+    else:  # fallback: v0 ScoreBreakdown + weights
+        d = b.model_dump()
+        d["pipeline"] = "rule-based-fallback"
     d.update({"job_id": job.job_id, "candidate_id": candidate.candidate_id,
-              "job_title": job.title, "weights": {"skill": 0.55, "title": 0.25,
-              "seniority": 0.10, "remote": 0.10}})
+              "job_title": job.title})
+    if "weights" not in d:  # v0 consumers (web explainer) expect weights
+        d["weights"] = ({"skill": 0.55, "title": 0.25, "seniority": 0.10, "remote": 0.10}
+                        if d["pipeline"] == "rule-based-fallback" else {})
     return d
