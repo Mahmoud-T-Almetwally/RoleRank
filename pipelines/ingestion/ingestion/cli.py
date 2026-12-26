@@ -1,7 +1,9 @@
 """Ingestion CLI: `python -m ingestion.cli run [--boards ... --remotive --arbeitnow --jobicy]`.
 
 Live pulls are opt-in (env vars or flags); nothing here runs in CI or in the
-default zero-config boot path.
+default zero-config boot path. Phase 5 adds an optional Postgres sink
+(--pg-sink / JOBIQ_DATABASE_URL): after a pass, deduplicated records are
+upserted with first_seen provenance (ingestion/postgres_sink.py).
 """
 
 from __future__ import annotations
@@ -24,6 +26,10 @@ def main() -> None:
     run.add_argument("--max-per-source", type=int, default=50, help="cap records kept per source")
     run.add_argument("--out", default="data/processed", type=Path, help="where to write live_jobs.jsonl")
     run.add_argument("--write-report", default="", help="dir for run reports (e.g. reports/ingestion_runs)")
+    run.add_argument("--pg-sink", action="store_true",
+                    help="upsert results into Postgres (needs JOBIQ_DATABASE_URL)")
+    run.add_argument("--pg-sink-snapshot", default=None, type=Path,
+                    help="seed a database from a committed snapshot file instead of a live pull")
 
     args = ap.parse_args()
     if args.cmd == "run":
@@ -34,6 +40,16 @@ def main() -> None:
         arbeitnow = args.arbeitnow or os.environ.get("ARBEITNOW_FETCH", "0") == "1"
         jobicy = args.jobicy or os.environ.get("JOBICY_FETCH", "0") == "1"
 
+        database_url = os.environ.get("JOBIQ_DATABASE_URL", "")
+
+        # Seeding path: upsert a committed snapshot (fixture-mode friendly,
+        # no network) — used by tests and by the first deploy of the database.
+        if args.pg_sink_snapshot:
+            from .postgres_sink import snapshot_to_database
+            summary = snapshot_to_database(args.pg_sink_snapshot, database_url)
+            print(json.dumps(summary, indent=2, default=str))
+            return
+
         report = run_ingestion(
             greenhouse_boards=boards,
             remotive=remotive,
@@ -41,11 +57,19 @@ def main() -> None:
             jobicy=jobicy,
             max_per_source=args.max_per_source,
         )
-        write_records(report.pop("records"), args.out / "live_jobs.jsonl")
+        records = report.pop("records")
+        write_records(records, args.out / "live_jobs.jsonl")
         if args.write_report:
             write_report(report, Path(args.write_report))
         summary = {k: v for k, v in report.items() if k != "records"}
-        print(json.dumps(summary, indent=2))
+
+        # Phase 5 sink: opt-in, behind JOBIQ_DATABASE_URL. Failures propagate —
+        # the nightly workflow opens an issue on failure, never silent (MLOPS.md).
+        if args.pg_sink and database_url:
+            from .postgres_sink import upsert_records
+            summary["postgres"] = upsert_records(records, database_url)
+
+        print(json.dumps(summary, indent=2, default=str))
 
 
 if __name__ == "__main__":
