@@ -1,187 +1,87 @@
 import React, { useEffect, useState } from "react";
-import { fetchHealth, fetchJobs, fetchRecommend, fetchExplain, fetchJobDetail, fetchCandidate } from "./lib/api.js";
+import { fetchHealth, fetchJobs, fetchRecommend, fetchExplain, fetchJobDetail } from "./lib/api.js";
+import { Icon } from "./lib/ui.jsx";
 import JobCard from "./components/JobCard.jsx";
+import JobDetail from "./components/JobDetail.jsx";
 import ExplainPanel from "./components/ExplainPanel.jsx";
+import CandidateStudio, { ResumeView } from "./components/CandidateStudio.jsx";
 
-const API = {
-  health: fetchHealth,
-  jobs: fetchJobs,
-  jobDetail: fetchJobDetail,
-  candidate: fetchCandidate,
-  recommend: fetchRecommend,
-  explain: fetchExplain,
-};
+/* ------------------------------------------------------------- constants */
 
-/** Salary can arrive as a pre-formatted string (list endpoint) or as the
- *  {currency, min, max, period} object (detail endpoint) — render both. */
-function salaryLabel(s) {
-  if (!s) return "";
-  if (typeof s === "string") return s;
-  const sym = { USD: "$", EUR: "€", GBP: "£" }[s.currency] || `${s.currency} `;
-  const fmt = (v) => (v == null ? "" : `${sym}${Math.round(v / 1000)}k`);
-  const lo = fmt(s.min);
-  const hi = fmt(s.max);
-  if (!lo && !hi) return "";
-  return lo && lo === hi ? `${lo} / ${s.period}` : `${lo}–${hi} / ${s.period}`;
-}
+const REMOTE_SOURCES = ["", "fixture", "greenhouse", "remotive", "arbeitnow", "jobicy"];
 
-/** One search hit: summary line + expandable full posting (fetched lazily). */
-function JobRow({ j }) {
-  const [detail, setDetail] = useState(null);
+const FIELDS = [
+  "python", "sql", "docker", "kubernetes", "react", "typescript", "aws", "pytorch",
+  "airflow", "spark", "go", "rust", "figma", "product management", "excel", "tableau",
+];
 
-  // clicking the <summary> is what toggles a <details>; fetch once on first open
-  async function onSummaryClick() {
-    if (!detail) {
-      try {
-        setDetail(await API.jobDetail(j.job_id));
-      } catch {
-        setDetail({ error: "could not load posting details" });
-      }
-    }
-  }
-
-  const meta = [j.employment_type, j.salary, j.source && j.source !== "fixture" ? `via ${j.source}` : ""]
-    .filter(Boolean).join(" · ");
+function datalist() {
   return (
-    <li key={j.job_id} className="job-row">
-      <details>
-        <summary onClick={onSummaryClick}>
-          <b>{j.title}</b>
-          <span className="muted"> — {j.company} · {j.location}{j.remote ? " · remote" : ""}{meta ? ` · ${meta}` : ""}</span>
-        </summary>
-        <div className="job-detail">
-          {detail == null && <p className="muted">loading posting…</p>}
-          {detail?.error && <p className="muted">{detail.error}</p>}
-          {detail && !detail.error && (
-            <>
-              {salaryLabel(detail.salary) && <p className="muted">{salaryLabel(detail.salary)}</p>}
-              <p>{detail.description?.slice(0, 600)}{detail.description?.length > 600 ? "…" : ""}</p>
-              {detail.responsibilities?.length > 0 && (
-                <>
-                  <b>Responsibilities</b>
-                  <ul>{detail.responsibilities.map((r) => <li key={r}>{r}</li>)}</ul>
-                </>
-              )}
-              {detail.requirements?.length > 0 && (
-                <>
-                  <b>Requirements</b>
-                  <ul>{detail.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
-                </>
-              )}
-              {detail.origin_url && (
-                <p><a href={detail.origin_url} target="_blank" rel="noreferrer">view original posting ↗</a></p>
-              )}
-            </>
-          )}
-        </div>
-      </details>
-    </li>
+    <datalist id="skill-options">
+      {FIELDS.map((f) => <option key={f} value={f} />)}
+    </datalist>
   );
 }
 
-/** Full candidate profile preview — shows the resume data the ranker sees. */
-function CandidatePreview({ profile }) {
-  const latest = profile.work_history?.[0];
-  return (
-    <div className="profile-card" data-testid="candidate-profile">
-      <b>{profile.name || profile.candidate_id}</b>
-      <span className="muted"> — {profile.title} · {profile.experience_years} yrs · {profile.location}</span>
-      {profile.summary && <p>{profile.summary}</p>}
-      {latest && (
-        <p className="muted">
-          Now: {latest.title} @ {latest.company} ({latest.start} → {latest.end}, {latest.duration})
-        </p>
-      )}
-      {profile.work_history?.length > 1 && (
-        <details>
-          <summary className="muted">previous roles ({profile.work_history.length - 1})</summary>
-          <ul>
-            {profile.work_history.slice(1).map((w) => (
-              <li key={`${w.company}-${w.start}`}>
-                {w.start} → {w.end}: {w.title} @ {w.company} ({w.duration})
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {profile.projects?.length > 0 && (
-        <details>
-          <summary className="muted">projects ({profile.projects.length})</summary>
-          <ul>
-            {profile.projects.map((p) => (
-              <li key={p.name}><b>{p.name}</b> [{p.role}] — {p.tech_stack?.join(", ")}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-      {profile.education?.length > 0 && (
-        <p className="muted">
-          {profile.education.map((e) => `${e.degree} ${e.field}, ${e.institution} (${e.graduation_year})`).join("; ")}
-        </p>
-      )}
-    </div>
-  );
-}
+/* -------------------------------------------------------------- app state */
 
 export default function App() {
   const [health, setHealth] = useState(null);
-  const [query, setQuery] = useState("");
-  const [remoteOnly, setRemoteOnly] = useState(false);
-  const [jobs, setJobs] = useState([]);
+  const [tab, setTab] = useState("search"); // search | studio
+
+  // shared recommendation state (both tabs trigger ranking)
   const [recs, setRecs] = useState(null);
   const [explain, setExplain] = useState(null);
+  const [explainingFor, setExplainingFor] = useState("");
+  const [lastProfile, setLastProfile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [selectedCand, setSelectedCand] = useState("");
-  const [profile, setProfile] = useState(null);
 
   useEffect(() => {
-    API.health().then(setHealth).catch(() => setHealth(null));
+    fetchHealth().then(setHealth).catch(() => setHealth(null));
   }, []);
 
-  async function search(e) {
-    e?.preventDefault();
+  async function runRecommend(body) {
     setLoading(true);
     setError(null);
-    setRecs(null);
     setExplain(null);
     try {
-      const out = await API.jobs(query, remoteOnly);
-      setJobs(out.jobs ?? []);
+      const out = await fetchRecommend(body);
+      setRecs(out);
+      return out;
     } catch (err) {
-      setError(`Search failed: ${err.message}`);
+      setError(`Recommendation failed: ${err.message}`);
+      return null;
     } finally {
       setLoading(false);
     }
   }
 
-  async function recommend(cid) {
-    setLoading(true);
-    setError(null);
-    setExplain(null);
-    setLastProfile(null);
-    setProfile(null);
-    try {
-      const out = await API.recommend({ candidate_id: cid, top_k: 10 });
-      setRecs(out);
-      const full = await API.candidate(cid).catch(() => null); // preview is decorative
-      setProfile(full);
-    } catch (err) {
-      setError(`Recommendation failed: ${err.message}`);
-    } finally {
-      setLoading(false);
+  /** Studio flow: profile may be a stored candidate (id only) or a full
+   *  inline profile (customized / created from scratch). */
+  async function useProfile(profile, inline = false) {
+    setLastProfile(inline ? profile : null);
+    setRecs(null);
+    if (inline) {
+      await runRecommend({ profile, top_k: 10 });
+    } else {
+      await runRecommend({ candidate_id: profile.candidate_id, top_k: 10 });
     }
+    setTab("search");
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function explainPair(jobId) {
     if (!recs) return;
+    if (explain && explainingFor === jobId) { setExplain(null); return; }
     setLoading(true);
     try {
       const body = lastProfile
         ? { profile: lastProfile, job_id: jobId }
         : { candidate_id: recs.candidate_id, job_id: jobId };
-      const out = await API.explain(body);
+      const out = await fetchExplain(body);
       setExplain(out);
+      setExplainingFor(jobId);
     } catch (err) {
       setError(`Explain failed: ${err.message}`);
     } finally {
@@ -189,109 +89,258 @@ export default function App() {
     }
   }
 
-  // The demo flow: type skills → instant inline profile recommendation.
-  const [profileSkills, setProfileSkills] = useState("python, sql, docker");
-  const [lastProfile, setLastProfile] = useState(null);
+  const liveCount = health?.counts?.live_jobs ?? 0;
+  const modelVersion = health?.model_version ?? "unknown";
 
-  async function recommendInline(e) {
+  return (
+    <div className="app-shell">
+      {datalist()}
+      <nav className="topnav">
+        <div className="topnav-inner">
+          <div className="brand">
+            <div className="brand-mark">RR</div>
+            <div className="brand-text">
+              <b>RoleRank</b>
+              <span>job search · recommendations · explanations</span>
+            </div>
+          </div>
+          <div className="nav-tabs" role="tablist">
+            <button className="tab" role="tab" aria-current={tab === "search" ? "page" : undefined} onClick={() => setTab("search")}>
+              <Icon name="search" size={13} />Jobs
+            </button>
+            <button className="tab" role="tab" aria-current={tab === "studio" ? "page" : undefined} onClick={() => setTab("studio")}>
+              <Icon name="users" size={13} />Candidates
+              <span className="count">{health?.counts?.candidates ?? ""}</span>
+            </button>
+          </div>
+          <span className={`health-pill${health ? "" : " off"}`}>
+            <span className="health-dot" />
+            {health ? (
+              <>
+                <b>{health.counts.jobs}</b> jobs
+                {liveCount ? <span className="live-tag">+{liveCount} live</span> : null}
+                · <b>{modelVersion}</b>
+              </>
+            ) : (
+              <span>API offline — run <code>make api</code></span>
+            )}
+          </span>
+        </div>
+      </nav>
+
+      <main className="main">
+        {error && (
+          <div className="error" role="alert">
+            <Icon name="close" size={14} />
+            <span>{error}</span>
+            <button className="icon-btn" onClick={() => setError(null)} aria-label="dismiss">✕</button>
+          </div>
+        )}
+
+        {tab === "search" ? (
+          <SearchTab
+            health={health}
+            loading={loading}
+            recs={recs}
+            explain={explain}
+            explainingFor={explainingFor}
+            onExplain={explainPair}
+            onGoStudio={() => setTab("studio")}
+            lastProfile={lastProfile}
+            onUseProfile={useProfile}
+          />
+        ) : (
+          <CandidateStudio onUse={useProfile} activeId={recs?.candidate_id} />
+        )}
+      </main>
+
+      <footer className="footer">
+        <div>
+          Demo data: fixture corpus (seed 42){liveCount ? " + real listings from free APIs (Greenhouse/Remotive/Arbeitnow/Jobicy — see data/live/SNAPSHOT.md)" : " (see data/live/SNAPSHOT.md for the real-listings snapshot)"} · feedback simulated, labeled as such.
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ search tab */
+
+function SearchTab({ health, loading, recs, explain, explainingFor, onExplain, onGoStudio, lastProfile, onUseProfile }) {
+  const [query, setQuery] = useState("");
+  const [remoteOnly, setRemoteOnly] = useState(false);
+  const [source, setSource] = useState("");
+  const [jobs, setJobs] = useState([]);
+  const [searched, setSearched] = useState(false);
+  const [details, setDetails] = useState({}); // job_id → detail | {error}
+  const [quickSkills, setQuickSkills] = useState("");
+  const [err, setErr] = useState(null);
+
+  async function search(e) {
     e?.preventDefault();
-    setLoading(true);
-    setError(null);
-    setExplain(null);
     try {
-      const skills = profileSkills.split(",").map((s) => s.trim()).filter(Boolean);
-      const profile = { skills, experience_years: 3, title: "Engineer" };
-      const out = await API.recommend({ profile, top_k: 10 });
-      setLastProfile(profile);
-      setRecs(out);
-    } catch (err) {
-      setError(`Recommendation failed: ${err.message}`);
-    } finally {
-      setLoading(false);
+      const out = await fetchJobs(query, remoteOnly, 30, source);
+      setJobs(out.jobs ?? []);
+      setDetails({});
+    } catch (qErr) {
+      setErr(`Search failed: ${qErr.message}`);
     }
+    setSearched(true);
+  }
+
+  async function toggleDetail(jobId) {
+    if (details[jobId]) {
+      setDetails((d) => {
+        const nd = { ...d };
+        delete nd[jobId];
+        return nd;
+      });
+      return;
+    }
+    setDetails((d) => ({ ...d, [jobId]: { loading: true } }));
+    try {
+      const detail = await fetchJobDetail(jobId);
+      setDetails((d) => ({ ...d, [jobId]: detail }));
+    } catch {
+      setDetails((d) => ({ ...d, [jobId]: { error: "could not load posting details" } }));
+    }
+  }
+
+  async function quickRecommend(e) {
+    e?.preventDefault();
+    const skills = quickSkills.split(",").map((s) => s.trim()).filter(Boolean);
+    if (!skills.length) return;
+    onUseProfile({ skills, title: "Engineer", experience_years: 3, candidate_id: "quick-000" }, true);
   }
 
   const liveCount = health?.counts?.live_jobs ?? 0;
 
   return (
-    <div className="app">
-      <header>
-        <h1>RoleRank</h1>
-        <p className="tagline">
-          ML/MLOps demo · {health ? `${health.counts.jobs} jobs${liveCount ? ` (+${liveCount} live)` : ""} · model ${health.model_version}` : "API offline (run `make api`)"}
+    <>
+      <section className="hero">
+        <h1>
+          Every job recommendation, <span className="grad-text">with the receipts</span>.
+        </h1>
+        <p>
+          Search a {health?.counts.jobs ?? "…"}-job corpus{liveCount ? ` plus ${liveCount} real listings from free remote APIs` : ""},
+          rank jobs for any candidate profile, and inspect the feature-level
+          explanation behind every score — no black-box ranking.
         </p>
-      </header>
-
-      {error && <div className="error" role="alert">{error}</div>}
+        <div className="stats">
+          <div className="stat"><b>{health?.counts.jobs ?? "—"}</b><span>jobs</span></div>
+          <div className="stat"><b>{health?.counts.candidates ?? "—"}</b><span>candidates</span></div>
+          <div className="stat"><b>{health?.counts.relevance_pairs ?? "—"}</b><span>relevance pairs</span></div>
+          <div className="stat"><b>{liveCount}</b><span>live listings</span></div>
+        </div>
+      </section>
 
       <section className="panel">
-        <h2>Find jobs</h2>
-        <form onSubmit={search} className="row">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. python, cairo, ml engineer"
-            aria-label="search query"
-          />
+        <div className="panel-head">
+          <h2>Find jobs</h2>
+          <span className="sub">every hit expands into the full posting</span>
+        </div>
+        <form onSubmit={search} className="search-row">
+          <div className="search-input-wrap">
+            <Icon name="search" size={15} />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="e.g. python, cairo, ml engineer…"
+              aria-label="search query"
+            />
+          </div>
+          <select value={source} onChange={(e) => setSource(e.target.value)} aria-label="source filter" style={{ flex: "0 0 auto", width: "auto" }}>
+            {REMOTE_SOURCES.map((s) => (
+              <option key={s || "all"} value={s}>{s ? (s === "fixture" ? "fixture only" : s) : "all sources"}</option>
+            ))}
+          </select>
           <label className="chk">
             <input type="checkbox" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} />
             remote only
           </label>
-          <button type="submit" disabled={loading}>Search</button>
+          <button className="btn primary" type="submit" disabled={loading}>Search</button>
         </form>
+
         {jobs.length > 0 && (
           <ul className="jobs">
-            {jobs.map((j) => <JobRow key={j.job_id} j={j} />)}
+            {jobs.map((j) => (
+              <JobDetail key={j.job_id} j={j} detail={details[j.job_id]} onToggle={() => toggleDetail(j.job_id)} />
+            ))}
           </ul>
         )}
+        {searched && jobs.length === 0 && (
+          <div className="empty-state" style={{ marginTop: "0.9rem" }}>
+            <Icon name="search" size={26} />
+            <b>No jobs match</b>
+            <span className="hint">try a broader query, or clear the source filter</span>
+          </div>
+        )}
+        {err && <div className="error" role="alert">{err}</div>}
       </section>
 
       <section className="panel">
-        <h2>Get recommendations</h2>
-        <form onSubmit={recommendInline} className="row">
-          <input
-            value={profileSkills}
-            onChange={(e) => setProfileSkills(e.target.value)}
-            placeholder="your skills, comma separated"
-            aria-label="your skills"
-          />
-          <button type="submit" disabled={loading}>Recommend</button>
+        <div className="panel-head">
+          <h2>Get recommendations</h2>
+          <span className="sub">quick skills search, or open the candidate studio</span>
+        </div>
+        <form onSubmit={quickRecommend} className="search-row">
+          <div className="search-input-wrap">
+            <Icon name="spark" size={15} />
+            <input
+              value={quickSkills}
+              onChange={(e) => setQuickSkills(e.target.value)}
+              placeholder="your skills, comma separated — e.g. python, sql, docker"
+              aria-label="your skills"
+            />
+          </div>
+          <button className="btn primary" type="submit" disabled={loading}>Recommend</button>
         </form>
-        <form onSubmit={(e) => { e.preventDefault(); if (selectedCand) recommend(selectedCand); }} className="row">
-          <select value={selectedCand} onChange={(e) => setSelectedCand(e.target.value)} aria-label="demo candidate">
-            <option value="">— or pick a demo candidate —</option>
-            {["cand-000", "cand-001", "cand-002", "cand-010", "cand-042"].map((c) => (
-              <option key={c} value={c}>{c}</option>
-            ))}
-          </select>
-          <button type="submit" disabled={loading || !selectedCand}>Use candidate</button>
-        </form>
+        <div style={{ marginTop: "0.6rem" }}>
+          <button className="btn ghost" onClick={onGoStudio} style={{ whiteSpace: "normal", maxWidth: "100%" }}>
+            <Icon name="users" size={14} /><span>open candidate studio — browse, customize, or create profiles</span>
+          </button>
+        </div>
 
-        {profile && <CandidatePreview profile={profile} />}
-
-        {recs && (
-          <div>
-            <h3>
-              Top {recs.ranked.length} for {recs.candidate_id}
-              <span className="muted"> · model {recs.model_version}</span>
-            </h3>
-            <div className="recs">
-              {recs.ranked.map((r, i) => (
-                <JobCard key={r.job_id} rank={i + 1} job={r} onExplain={() => explainPair(r.job_id)} />
-              ))}
-            </div>
+        {lastProfile && !recs && (
+          <div style={{ marginTop: "1rem" }}>
+            <ResumeView profile={lastProfile} onUse={() => onUseProfile(lastProfile, true)} />
           </div>
         )}
-        {explain && <ExplainPanel data={explain} onClose={() => setExplain(null)} />}
-      </section>
 
-      <footer>
-        <span className="muted">
-          Demo data: fixture corpus (seed 42) + real listings from free APIs
-          (Greenhouse/Remotive/Arbeitnow/Jobicy, see data/live/SNAPSHOT.md) ·
-          feedback simulated, labeled as such.
-        </span>
-      </footer>
+        {recs && (
+          <MatchesView recs={recs} explain={explain} explainingFor={explainingFor} onExplain={onExplain} lastProfile={lastProfile} />
+        )}
+      </section>
+    </>
+  );
+}
+
+/* -------------------------------------------------------------- matches */
+
+function MatchesView({ recs, explain, explainingFor, onExplain, lastProfile }) {
+  const count = recs.ranked.length;
+  return (
+    <div style={{ marginTop: "1.1rem" }}>
+      <div className="matches-head">
+        <div className="who">
+          <div className="name">
+            Top {count} matches
+            {lastProfile?.name ? ` for ${lastProfile.name}` : lastProfile ? " for your profile" : ` for ${recs.candidate_id}`}
+          </div>
+          <div className="line">
+            {lastProfile?.title || ""}
+            {lastProfile?.skills?.length ? ` · ${lastProfile.skills.slice(0, 5).join(", ")}` : ""}
+          </div>
+        </div>
+        <div className="meta">
+          <span className="model-chip">{recs.model_version}</span>
+        </div>
+      </div>
+      <div className="recs">
+        {recs.ranked.map((r, i) => (
+          <JobCard key={r.job_id} rank={i + 1} job={r} onExplain={() => onExplain(r.job_id)} expanded={explainingFor === r.job_id && !!explain} />
+        ))}
+        {explain && <ExplainPanel data={explain} onClose={() => onExplain(explain.job_id)} />}
+      </div>
     </div>
   );
 }

@@ -15,14 +15,19 @@ export function fetchHealth() {
   return req("/api/health");
 }
 
-export function fetchJobs(q = "", remote = false, limit = 20) {
+export function fetchJobs(q = "", remote = false, limit = 20, source = "") {
   const params = new URLSearchParams({ q, limit: String(limit) });
   if (remote) params.set("remote", "true");
+  if (source) params.set("source", source);
   return req(`/api/jobs?${params}`);
 }
 
 export function fetchJobDetail(jobId) {
   return req(`/api/jobs/${encodeURIComponent(jobId)}`);
+}
+
+export function fetchCandidates(q = "", limit = 100) {
+  return req(`/api/candidates?${new URLSearchParams({ q, limit: String(limit) })}`);
 }
 
 export function fetchCandidate(candidateId) {
